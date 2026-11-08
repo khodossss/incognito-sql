@@ -1,6 +1,6 @@
 """Field declaration: model and loader."""
 
-from incognito_sql.core.config.load import config_problem, load_declaration
+from incognito_sql.core.config.load import config_problem, load_declaration, parse_declaration
 from incognito_sql.core.config.model import (
     ColumnClass,
     Declaration,
@@ -24,5 +24,6 @@ __all__ = [
     "column_profile",
     "config_problem",
     "load_declaration",
+    "parse_declaration",
     "verified_columns",
 ]

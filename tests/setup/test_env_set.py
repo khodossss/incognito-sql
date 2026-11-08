@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from incognito_sql.core.config import load_declaration
 from incognito_sql.demo import run_demo
 from incognito_sql.envfile import load_env_file
 from incognito_sql.setup.env import add_env_parser, run_env
+from incognito_sql.setup.keep import keep_in_file
 from incognito_sql.setup.setkey import updated
 
 
@@ -45,6 +47,15 @@ def test_an_env_file_holds_it_where_there_is_no_user_variable(
     assert read == {"SHOP_DSN": "x"}
 
 
+def test_an_env_file_s_missing_folder_is_made_for_the_user(tmp_path: Path) -> None:
+    path = tmp_path / "home" / "incognito-sql" / "shop.env"
+    keep_in_file(path, "SHOP_DSN", "sqlite:///x.db")
+    assert path.read_text(encoding="utf-8") == 'SHOP_DSN="sqlite:///x.db"\n'
+    if sys.platform != "win32":  # Windows has no such modes
+        assert path.parent.stat().st_mode & 0o777 == 0o700
+        assert path.stat().st_mode & 0o777 == 0o600
+
+
 @pytest.mark.parametrize(
     "argv", [("shop_dsn", "x"), ("SHOP_DSN",), ("SHOP_DSN", "x", "--file", "f")]
 )
@@ -73,3 +84,20 @@ def test_set_leaves_a_file_that_would_not_load(
     assert main(["set", str(config), "web_port", "1\nprotection: permissive"]) == 1
     assert "Zq7" not in capsys.readouterr().err
     assert config.read_text("utf-8") != before
+
+
+def test_an_env_file_not_in_utf8_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = tmp_path / "demo.env"
+    env.write_bytes(b"OTHER=\xff\n")
+    assert _env("SHOP_DSN", "x", "--env-file", str(env), user=False)[0] == 1
+    assert "cannot keep it: UnicodeDecodeError" in capsys.readouterr().err
+    assert env.read_bytes() == b"OTHER=\xff\n"
+
+
+@pytest.mark.parametrize("brk", ["\n", "\r", "\v", "\f", "\x1c", "\x85", "\u2028", "\u2029"])
+def test_a_value_that_breaks_a_line_is_refused(brk: str, tmp_path: Path) -> None:
+    env = tmp_path / "demo.env"
+    assert _env("SHOP_DSN", f"a{brk}b", "--env-file", str(env), user=False)[0] == 1
+    assert not env.exists()

@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 from incognito_sql.connect.clients import valid_variable
 from incognito_sql.mcp.token import MIN_TOKEN_CHARS
-from incognito_sql.setup.keep import NO_USER_VARIABLE, ForUser, keep
+from incognito_sql.setup.keep import NO_USER_VARIABLE, ForUser, keep, lines_of
 
 if TYPE_CHECKING:
     import argparse
@@ -51,12 +51,14 @@ def run_secret(args: "argparse.Namespace", terminal: Terminal) -> int:
         return _fail(problem, EXIT_USAGE)
     if not terminal.present:
         return _fail("secret reads from your own terminal, and there is none here", EXIT_FAILED)
-    value = _generated(args.generate) if args.generate else _typed(args.template, terminal)
-    if value is None:
-        return _fail("nothing was kept: the entries were empty or differ", EXIT_FAILED)
-    try:
+    try:  # before anything is typed: a file it cannot keep in wastes no password
+        if args.env_file is not None:
+            lines_of(args.env_file)
+        value = _generated(args.generate) if args.generate else _typed(args.template, terminal)
+        if value is None:
+            return _fail("nothing was kept: the entries were empty or differ", EXIT_FAILED)
         where = keep(args.name, value, args.env_file, terminal.for_user)
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:  # the type only: the path may be anything
         return _fail(f"cannot keep it: {type(exc).__name__}", EXIT_FAILED)
     sys.stderr.write(f"incognito-sql: {args.name} set in {where}\n")
     if args.generate == "token":

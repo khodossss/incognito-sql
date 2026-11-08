@@ -8,7 +8,6 @@ from pathlib import Path
 
 from incognito_sql.core.config import Limits
 from incognito_sql.core.errors import Reason, Rejection
-from incognito_sql.core.tokens.canon import canonical
 from incognito_sql.core.tokens.crypto import Cipher
 from incognito_sql.core.tokens.db import Tx, connect, epoch
 
@@ -26,7 +25,8 @@ CREATE INDEX IF NOT EXISTS probe_spend_at ON probe_spend (spent_at);
 """
 
 
-# Prefix of an exact literal: a canonical form never begins with whitespace.
+# Prefixes that keep a compared literal and a probe's literal apart: never one unit.
+_EQUAL = "="
 _EXACT = " "
 
 
@@ -73,9 +73,9 @@ class LiteralBudget:
     ) -> Spend:
         """Count a query's new distinct literals and its L3 probes, both or neither.
 
-        `literals` count by canonical form: `=` matches every spelling of a value alike.
-        `exact` ones count as written: a probe (`<`, `LIKE`) compares the spelling, and
-        each spelling answers differently. The two never share a unit. `probes` count
+        `literals` (`=`, `IN`) count as written: a value no answer has shown yet has no
+        spellings to match, so its answer tells spellings apart. `exact` ones (`<`, `LIKE`) count as
+        written too: a probe compares the spelling. The two never share a unit. `probes` count
         in the installation's window against ``limits.probe_budget``: only their number,
         never an answer, since a refusal that followed the answers would itself tell
         them.
@@ -90,7 +90,7 @@ class LiteralBudget:
         if self._probe_cap == 0 and probes > 0:
             raise Rejection(Reason.PROBES_OFF)
         at = epoch(now)
-        digests = [*(canonical(v) for v in literals), *(f"{_EXACT}{v}" for v in exact)]
+        digests = [*(f"{_EQUAL}{v}" for v in literals), *(f"{_EXACT}{v}" for v in exact)]
         macs = [] if self._cap is None else list(dict.fromkeys(map(self._cipher.mac, digests)))
         probes = 0 if self._probe_cap is None else probes
         if not macs and probes <= 0:

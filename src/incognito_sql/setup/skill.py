@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from incognito_sql.connect.homes import config_home
 from incognito_sql.connect.release import release
 from incognito_sql.setup.guide import RULE
 
@@ -24,14 +25,13 @@ if TYPE_CHECKING:
 EXIT_FAILED = 1
 EXIT_USAGE = 2
 NAME = "incognito-sql"
-# The client, the variable that moves its config folder, the folder under the home
-# without it, and the skills folder under that.
-_FOLDERS = {
-    "claude-code": ("CLAUDE_CONFIG_DIR", Path(".claude"), Path("skills")),
-    "codex": ("CODEX_HOME", Path(".codex"), Path("skills")),
-    "opencode": ("XDG_CONFIG_HOME", Path(".config"), Path("opencode", "skill")),
+# The client, and its skills folder under its config folder.
+_SKILLS = {
+    "claude-code": Path("skills"),
+    "codex": Path("skills"),
+    "opencode": Path("opencode", "skill"),
 }
-CLIENTS = tuple(_FOLDERS)
+CLIENTS = tuple(_SKILLS)
 
 
 @dataclass(frozen=True)
@@ -97,11 +97,10 @@ def run_skill(args: "argparse.Namespace", place: Place) -> int:
 
 def folder(client: str, home: Path, env: Mapping[str, str]) -> tuple[Path, str]:
     """Return the client's skills folder and how to name it: by its variable if one moved it."""
-    variable, default, skills = _FOLDERS[client]
-    moved = env.get(variable)
-    if moved:  # a path from the environment may hold anything pasted there: never printed
-        return Path(moved) / skills, f"the {client} skills folder (from {variable})"
-    path = home / default / skills
+    base, variable = config_home(client, home, env)
+    path = base / _SKILLS[client]
+    if variable is not None:  # a path from the environment may hold anything: never printed
+        return path, f"the {client} skills folder (from {variable})"
     return path, str(path)
 
 

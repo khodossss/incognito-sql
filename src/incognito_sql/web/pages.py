@@ -30,7 +30,9 @@ def _cell(value: object) -> str:
 
 
 def _link(row: Row) -> str:
-    href = f"/p/{quote(row.entity, safe='')}/{quote(str(row.pk), safe='')}"
+    entity, pk = quote(row.entity, safe=""), quote(str(row.pk), safe="")
+    # A browser resolves a dot segment away, encoded or not: such a key goes in the query.
+    href = f"/p/{entity}?pk={pk}" if str(row.pk) in {".", ".."} else f"/p/{entity}/{pk}"
     return f'<a href="{escape(href)}">open</a>'
 
 

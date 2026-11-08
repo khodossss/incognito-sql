@@ -30,6 +30,7 @@ from incognito_sql.core.config.model import column_operations, column_profile
 from incognito_sql.core.config.protection import opens
 from incognito_sql.core.db import make_engine
 from incognito_sql.core.pipeline import Gateway
+from incognito_sql.core.sql.catalog import reflect
 from incognito_sql.levels import asker as budgets
 from incognito_sql.levels.asker import Ask, Asker, Reply
 from incognito_sql.levels.cuts import cuts
@@ -57,7 +58,7 @@ def assess(source: Source, *, count: int, capacity: bool) -> Assessment:
                 for _, sql in cuts(closed.table, closed.column, decl.dialect):
                     closed.cuts += 1
                     closed.refused += "error" in gateway.query(sql, connection)
-        columns = list(identifier_columns(decl))
+        columns = list(identifier_columns(decl, reflect(engine, decl.dialect)))
         held = [_column(source, engine, c, count, lifted=False) for c in columns]
         lifted = (
             [_column(source, engine, c, count, lifted=True) for c in columns] if capacity else []

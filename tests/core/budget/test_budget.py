@@ -24,9 +24,18 @@ def test_twenty_one_distinct_literals_rejected(budget: LiteralBudget) -> None:
     assert exc.value.reason is Reason.LITERAL_BUDGET
 
 
-def test_repeated_and_canonically_equal_literals_do_not_count(budget: LiteralBudget) -> None:
+def test_a_repeated_literal_does_not_count_again(budget: LiteralBudget) -> None:
     budget.spend("c1", _lits(20), NOW)
-    budget.spend("c1", [*_lits(20), "  ZQNAME3 "], NOW)
+    budget.spend("c1", [*_lits(20), "Zqname3"], NOW)
+
+
+def test_each_spelling_of_a_literal_counts(budget: LiteralBudget) -> None:
+    # an unseen value's answer tells its spellings apart, so each one is a unit
+    budget.spend("c1", _lits(19), NOW)
+    budget.spend("c1", ["zqname3"], NOW)
+    with pytest.raises(Rejection) as exc:
+        budget.spend("c1", ["  ZQNAME3 "], NOW)
+    assert exc.value.reason is Reason.LITERAL_BUDGET
 
 
 def test_new_connection_does_not_reset_window(budget: LiteralBudget) -> None:
@@ -92,8 +101,9 @@ def test_an_exact_literal_never_shares_a_unit_with_a_canonical_one(
     budget: LiteralBudget,
 ) -> None:
     budget.spend("c1", _lits(20), NOW)
-    with pytest.raises(Rejection):
-        budget.spend("c1", [], NOW, exact=["zqname0"])
+    for spelling in ("zqname0", "Zqname0"):
+        with pytest.raises(Rejection):
+            budget.spend("c1", [], NOW, exact=[spelling])
 
 
 def test_a_sessionless_spend_is_counted_by_the_window_only(budget: LiteralBudget) -> None:
@@ -195,8 +205,8 @@ def test_an_unlimited_budget_counts_nothing(tmp_path: Path) -> None:
 
 def test_spend_says_what_was_new_to_the_window(tmp_path: Path) -> None:
     budget = LiteralBudget(tmp_path / "s.db", Cipher(bytes(range(32))), Limits())
-    first = budget.spend("c1", ["Zqone", "zqone "], NOW, exact=["M"], probes=2)
-    assert (first.literals, first.probes) == (2, 2)  # one canonical form, one exact
+    first = budget.spend("c1", ["Zqone", "zqone ", "Zqone"], NOW, exact=["M"], probes=2)
+    assert (first.literals, first.probes) == (3, 2)  # two spellings, one exact
     again = budget.spend("c2", ["Zqone", "Zqtwo"], NOW, probes=1)
     assert (again.literals, again.probes) == (1, 1)  # Zqone is already in the window
     assert budget.spend("c1", [], NOW).literals == 0

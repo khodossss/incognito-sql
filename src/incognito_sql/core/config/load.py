@@ -11,8 +11,12 @@ from incognito_sql.core.config.model import Declaration
 
 def load_declaration(path: Path) -> Declaration:
     """Read and validate a declaration file; raise pydantic.ValidationError if invalid."""
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return Declaration.model_validate(raw)
+    return parse_declaration(path.read_text(encoding="utf-8"))
+
+
+def parse_declaration(text: str) -> Declaration:
+    """Validate a declaration's YAML text; raise pydantic.ValidationError if invalid."""
+    return Declaration.model_validate(yaml.safe_load(text))
 
 
 def config_problem(exc: Exception) -> str:

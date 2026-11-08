@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from incognito_sql.core.config import load_declaration
-from incognito_sql.core.config.model import ALIASES
+from incognito_sql.core.config.model import ALIASES, Declaration
 from incognito_sql.problems import quiet_problem
 
 HIDDEN = "hidden"  # not listed: the model never sees it
@@ -33,7 +33,41 @@ class Proposal:
 
 
 def proposals(scaffold: Path) -> list[Proposal]:
-    """Return a proposal per column of the scaffold init wrote, in its order."""
+    """Return a proposal per column of the scaffold init wrote, in its order.
+
+    A config already decided proposes each column it declares, with its class.
+    """
+    found = _scaffolded(scaffold)
+    named = {(p.table, p.column) for p in found}
+    declared = _declared(scaffold)
+    for table, classes in declared.columns.items() if declared is not None else ():
+        found.extend(
+            Proposal(table, column, cls.value, "")
+            for column, cls in classes.items()
+            if (table, column) not in named
+        )
+    return found
+
+
+def decided_entities(config: Path) -> dict[str, str] | None:
+    """Return each table of people a decided config declares, with its key.
+
+    None for init's scaffold, or a config that does not load: nothing is decided yet.
+    """
+    declared = _declared(config)
+    if declared is None or _scaffolded(config):
+        return None
+    return {e.table: e.pk for e in declared.entities}
+
+
+def _declared(config: Path) -> Declaration | None:
+    try:
+        return load_declaration(config)
+    except Exception:  # noqa: BLE001 -- a scaffold does not load until it is decided
+        return None
+
+
+def _scaffolded(scaffold: Path) -> list[Proposal]:
     found: list[Proposal] = []
     table: str | None = None
     in_columns = False

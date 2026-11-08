@@ -14,15 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from incognito_sql.connect.clients import valid_variable
-from incognito_sql.core.config import Declaration, load_declaration
+from incognito_sql.core.config import Declaration, parse_declaration
 from incognito_sql.core.config.report import protection_warnings
 from incognito_sql.core.pipeline import Gateway
 from incognito_sql.problems import quiet_problem
 from incognito_sql.project.dsn import Found
 from incognito_sql.project.place import Place
-from incognito_sql.serving import StartError, checked_gateway, opened
-from incognito_sql.web.run import LocalWeb, WebParts, bind_local
-from incognito_sql.wiring import open_cards
+from incognito_sql.project.serve_cards import ServedCards
+from incognito_sql.serving import StartError, checked_gateway
 
 
 class NotReady(Exception):  # noqa: N818 -- a state the agent is told, not a failure
@@ -31,20 +30,20 @@ class NotReady(Exception):  # noqa: N818 -- a state the agent is told, not a fai
 
 @dataclass(frozen=True)
 class Setup:
-    """What the project holds now: the declaration and where its DSN was found."""
+    """What the project holds now: the declaration, where its DSN was found, its bytes' hash."""
 
     decl: Declaration | None
     problem: str | None
     found: Found | None
+    digest: str = ""
 
 
 @dataclass
 class _Open:
-    stamp: tuple[int, str]
+    stamp: tuple[str, str]
     decl: Declaration
     gateway: Gateway
-    parts: WebParts | None
-    web: LocalWeb | None
+    cards: ServedCards
 
 
 class Live:
@@ -67,12 +66,15 @@ class Live:
         if not config.exists():
             return Setup(None, None, None)
         try:
-            decl = load_declaration(config)
+            # One read: the stamp hashes the bytes parsed, so a later save differs (coarse mtime).
+            raw = config.read_bytes()
+            decl = parse_declaration(raw.decode("utf-8"))
         except Exception as exc:  # noqa: BLE001 -- file, YAML or schema: any is a bad config
             return Setup(None, f"the declaration cannot be read: {quiet_problem(exc)}", None)
+        digest = hashlib.sha256(raw).hexdigest()
         if not valid_variable(decl.dsn_env):
-            return Setup(decl, "the declaration's dsn_env must be a variable's NAME", None)
-        return Setup(decl, None, self._find(decl.dsn_env, self._place.env_file))
+            return Setup(decl, "the declaration's dsn_env must be a variable's NAME", None, digest)
+        return Setup(decl, None, self._find(decl.dsn_env, self._place.env_file), digest)
 
     def find(self, name: str, env_file: Path) -> Found | None:
         """Find a DSN by its variable's name, as the setup does."""
@@ -83,21 +85,28 @@ class Live:
         with self._lock:
             return self._current().gateway
 
-    def cards(self) -> WebParts:
-        """Return the cards this process serves; NotReady if another process holds the port."""
-        with self._lock:
-            opened_now = self._current()
-            if opened_now.parts is None:
-                port = opened_now.decl.web_port
-                msg = f"port {port} is held by another program: the cards are not served here"
-                raise NotReady(msg)
-            return opened_now.parts
+    def sign_in(self) -> tuple[int, str]:
+        """Issue a sign-in code on the cards this process serves; return their port and it.
 
-    def port(self) -> int | None:
-        """Return the cards port this process serves, if it serves one."""
+        Both come from one look under the lock, so a setup reopened by another call can
+        neither leave the port unknown nor close the sessions between the two. NotReady
+        if the cards are off, cannot open, or another process holds their port.
+        """
         with self._lock:
-            served = self._open is not None and self._open.parts is not None
-            return self._open.decl.web_port if served and self._open is not None else None
+            cards = self._current().cards
+            if cards.parts is None:
+                raise NotReady(cards.unserved())
+            return cards.decl.web_port, cards.parts.sessions.issue_code()
+
+    def served(self) -> tuple[Declaration, int | str]:
+        """Return the open declaration and its cards' port, or why this process serves none.
+
+        One look under the lock: the gateway opens (NotReady if it cannot), and the port
+        and the declaration are of that same open setup.
+        """
+        with self._lock:
+            now = self._current()
+            return now.decl, now.cards.port()
 
     def close(self) -> None:
         """Close whatever is open."""
@@ -113,17 +122,15 @@ class Live:
         if setup.found is None:
             msg = f"the variable {setup.decl.dsn_env} is not set"
             raise NotReady(msg)
-        stamp = (
-            self._place.config.stat().st_mtime_ns,
-            hashlib.sha256(setup.found.dsn.encode()).hexdigest(),
-        )
+        stamp = (setup.digest, hashlib.sha256(setup.found.dsn.encode()).hexdigest())
         if self._open is not None and self._open.stamp == stamp:
+            self._open.cards.serve()  # not served yet: their port may be free by now
             return self._open
         self._close()
         self._open = self._start(stamp, setup.decl, setup.found.dsn)
         return self._open
 
-    def _start(self, stamp: tuple[int, str], decl: Declaration, dsn: str) -> _Open:
+    def _start(self, stamp: tuple[str, str], decl: Declaration, dsn: str) -> _Open:
         config = self._place.config
         try:
             key = self._key()
@@ -132,23 +139,11 @@ class Live:
             raise NotReady(str(exc)) from None
         for line in protection_warnings(decl):
             sys.stderr.write(f"incognito-sql: {line}\n")
-        parts: WebParts | None = None
-        web: LocalWeb | None = None
-        sock = bind_local(decl.web_port) if decl.web_enabled else None
-        if sock is not None:
-            try:
-                parts = opened(lambda: open_cards(config, decl, dsn, key), sock)
-            except StartError:
-                gateway.close()
-                raise
-            web = LocalWeb(parts, sock)
-            web.start()
-        return _Open(stamp, decl, gateway, parts, web)
+        return _Open(stamp, decl, gateway, ServedCards.started(config, decl, dsn, key))
 
     def _close(self) -> None:
         if self._open is None:
             return
-        if self._open.web is not None:
-            self._open.web.stop()
+        self._open.cards.stop()
         self._open.gateway.close()
         self._open = None

@@ -30,6 +30,12 @@ PROJECTS = Case(
             "(not tried with Codex).",
         ),
         Step(
+            "config",
+            Who.AGENT,
+            "One project's config, written by its case `own`.",
+            ask=Question("config", "Path of the config?", Kind.PATH),
+        ),
+        Step(
             "ports",
             Who.AGENT,
             "Give each config its own cards' port (8765, 8767, ...): two servers cannot "

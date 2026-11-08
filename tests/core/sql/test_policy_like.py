@@ -71,3 +71,21 @@ def test_a_pattern_binds_and_passes_the_recheck(prepare_sql: PrepareRun, dialect
     prepared = prepare_sql("SELECT id FROM people WHERE full_name LIKE 'Zq%'", dialect, PERMISSIVE)
     assert "Zq%" not in prepared.sql
     assert "Zq%" in prepared.params.values()
+
+
+TSQL_PREFIX = DECL.model_copy(
+    update={
+        "dialect": "tsql",
+        "protections": {"lean": CustomProfile(extends="balanced", allow=[Operation.PREFIX])},
+        "protection": "lean",
+    }
+)
+
+
+@pytest.mark.parametrize("pattern", ["[ -~][ -~][ -~]", "[ -~][ -~]a", "Iv[^a]"])
+def test_a_tsql_bracket_class_is_a_wildcard(policy: PolicyRun, pattern: str) -> None:
+    sql = f"SELECT id FROM people WHERE full_name LIKE '{pattern.removesuffix('%')}%'"  # noqa: S608
+    assert policy(sql, "tsql", decl=TSQL_PREFIX) == OP
+    assert policy(PREFIXES[0], "tsql", decl=TSQL_PREFIX) != OP
+    postgres = TSQL_PREFIX.model_copy(update={"dialect": "postgres"})
+    assert policy(sql, "postgres", decl=postgres) != OP  # there `[` is a character

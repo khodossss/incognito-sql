@@ -68,20 +68,16 @@ class Tools:
             nxt = secret_step(self._run, setup.decl.dsn_env)
             return _json(info | {"ready": False, "next": nxt})
         try:
-            self._live.gateway()
+            decl, cards = self._live.served()  # one look: the open setup and its cards
         except NotReady as exc:
             return _json(info | {"ready": False, "problem": str(exc), "next": FIX})
-        port = self._live.port()
-        columns = setup.decl.columns if setup.decl is not None else {}
-        kinds = {k for cols in columns.values() for k in cols.values()}
-        more = bool(kinds & _HUMAN_ONLY) and port is not None
+        kinds = {k for cols in decl.columns.values() for k in cols.values()}
+        more = bool(kinds & _HUMAN_ONLY) and isinstance(cards, int)
         return _json(
             info
             | {
                 "ready": True,
-                "cards": f"http://{HOST}:{port}/"
-                if port is not None
-                else "not served here: its port is held by another program",
+                "cards": f"http://{HOST}:{cards}/" if isinstance(cards, int) else cards,
                 "human_sees_more": more,
                 "next": READY + OFFER if more else READY,
             }
@@ -144,11 +140,10 @@ class Tools:
     def open_cards(self) -> str:
         """Open the card page in the human's browser, signed in; the link is not returned."""
         try:
-            parts = self._live.cards()
+            port, code = self._live.sign_in()
         except NotReady as exc:
             return _not_ready(str(exc))
-        port = self._live.port()
-        url = f"http://{HOST}:{port}/login/{parts.sessions.issue_code()}"
+        url = f"http://{HOST}:{port}/login/{code}"
         opened = self._open(url)
         return _json(
             {

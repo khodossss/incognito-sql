@@ -108,3 +108,13 @@ def test_a_generated_token_is_shown_once(capsys: pytest.CaptureFixture[str]) -> 
     token = kept["INCOGNITO_SQL_MCP_TOKEN"]
     assert len(token) >= 32
     assert _shown(capsys).count(token) == 1
+
+
+def test_an_env_file_not_in_utf8_is_refused_before_the_password(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = tmp_path / "secrets.env"
+    env.write_bytes(b"OTHER=\xff\n")
+    assert _run("SHOP_DSN", "--env-file", str(env), typed=())[0] == 1  # nothing typed
+    assert "cannot keep it: UnicodeDecodeError" in _shown(capsys)
+    assert env.read_bytes() == b"OTHER=\xff\n"

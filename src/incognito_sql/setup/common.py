@@ -37,8 +37,11 @@ def _claude(answers: Answers) -> bool:
     return answers.get("client") == "claude-code"
 
 
-def connect(*source: str, steps: str = "connect") -> tuple[Step, Step]:
-    """Return the two ways to add the entry: Claude Code runs its own command."""
+def connect(*source: str, steps: str = "connect", env_file: str = "") -> tuple[Step, Step]:
+    """Return the two ways to add the entry: Claude Code runs its own command.
+
+    With ``env_file`` the entry starts the server with that file off Windows.
+    """
     common = ("connect", "{client}", *source)
     return (
         Step(
@@ -50,6 +53,8 @@ def connect(*source: str, steps: str = "connect") -> tuple[Step, Step]:
             done="`claude mcp list` names the server",
             when=_claude,
             only="when the client is claude-code",
+            env_file=env_file,
+            then="Ran the `claude mcp add` command it printed?",
         ),
         Step(
             steps,
@@ -60,6 +65,7 @@ def connect(*source: str, steps: str = "connect") -> tuple[Step, Step]:
             done="the command says the server was added",
             when=lambda a: not _claude(a),
             only="for any other client",
+            env_file=env_file,
         ),
     )
 
@@ -79,9 +85,13 @@ PROBE = Step(
     done="the answer holds links where names would be",
 )
 
-CARDS = Step(
-    "cards",
-    Who.HUMAN,
-    "Optional: to see the real values behind links, run `incognito-sql login --config "
-    "{config}` in a window of its own and keep it open. Not the agent's step.",
-)
+
+def cards(config: str, env_file: str) -> Step:
+    """Return the step that shows the cards of ``config``; both are paths or templates."""
+    return Step(
+        "cards",
+        Who.HUMAN,
+        "Optional: to see the real values behind links, run `incognito-sql login --config "
+        f"{config}` in a window of its own and keep it open (on Linux and macOS add "
+        f"`--env-file {env_file}`). Not the agent's step.",
+    )

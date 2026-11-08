@@ -87,6 +87,19 @@ class Floats:
 
 
 @dataclass(frozen=True)
+class Numeric:
+    """SQLite NUMERIC affinity: a whole number `whole` holds binds exactly, others as `other`."""
+
+    whole: Integers
+    other: Floats
+
+    def check(self, raw: str) -> int | float | None:
+        """Return the integer, if whole and in range, else the float."""
+        value = self.whole.check(raw)
+        return value if value is not None else self.other.check(raw)
+
+
+@dataclass(frozen=True)
 class Money:
     """A money amount: its decimal domain within [low, high]; `dollars` also reads -$1,234.50."""
 

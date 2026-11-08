@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 
 from incognito_sql.core.config import ColumnClass, Declaration
-from incognito_sql.core.sql.catalog import reflect
+from incognito_sql.core.sql.catalog import Catalog, reflect
 from incognito_sql.levels.cuts import ROWS
 from incognito_sql.levels.target import MIN_TARGET, Target
 
@@ -47,13 +47,19 @@ class DbTruth:
             return con.execute(query).first() is not None
 
 
-def identifier_columns(decl: Declaration) -> Iterator[tuple[str, str, str]]:
-    """Yield (table, column, key) of every identifier column of an entity table."""
+def identifier_columns(decl: Declaration, catalog: Catalog) -> Iterator[tuple[str, str, str]]:
+    """Yield (table, column, key) of every identifier column of an entity table.
+
+    Named as the catalog spells them: the declaration folds names to lower case, and a
+    query read directly must name what the database knows (Postgres: ``"Clients"``).
+    """
     keys = {e.table: e.pk for e in decl.entities}
     for table in sorted(decl.columns):
+        real = catalog.table(table) or table
         for column, cls in sorted(decl.columns[table].items()):
             if cls is ColumnClass.IDENTIFIER and table in keys:
-                yield table, column, keys[table]
+                key = keys[table]
+                yield real, catalog.column(real, column) or column, catalog.column(real, key) or key
 
 
 def hidden_columns(engine: Engine, decl: Declaration) -> list[tuple[str, str]]:

@@ -50,12 +50,18 @@ def _ivan(gateway: Gateway) -> str:
 
 def test_planted_spellings_do_not_poison_the_token(gateway: Gateway, store: TokenStore) -> None:
     token = _ivan(gateway)
-    listed = ", ".join(f"'{s}'" for s in spellings("ivan petrov", 50))
+    listed = ", ".join(f"'{s}'" for s in spellings("ivan petrov", 15))
     planted = gateway.query(f"SELECT id FROM people WHERE full_name IN ({listed})", "c2")  # noqa: S608
     assert planted["rows"] == [[1]]
     assert store.variants(token, NOW) == ["Ivan Petrov"]
     again = gateway.query(f"SELECT id FROM people WHERE full_name = '{token}'", "c3")  # noqa: S608
     assert again["rows"] == [[1]]
+
+
+def test_each_spelling_is_a_unit_of_the_literal_budget(gateway: Gateway) -> None:
+    listed = ", ".join(f"'{s}'" for s in spellings("ivan petrov", 21))
+    out = gateway.query(f"SELECT id FROM people WHERE full_name IN ({listed})", "c1")  # noqa: S608
+    assert out["error"] == "literal_budget"
 
 
 def test_a_value_with_many_stored_forms_still_answers(gateway: Gateway, store: TokenStore) -> None:

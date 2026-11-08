@@ -61,3 +61,10 @@ def test_a_declaration_that_does_not_load_is_decided_again_or_given_up(
         decide(config, script.terminal())
     assert "does not load: entities: bad key" in script.text()
     assert config.read_text(encoding="utf-8") == SCAFFOLD
+
+
+def test_deciding_again_keeps_what_was_decided(config: Path) -> None:
+    decide(config, Script("y", "y", "orders", "total").terminal())  # not what init suggests
+    first = load_declaration(config)
+    decide(config, Script("y", "y", "", "").terminal())  # take everything as it stands
+    assert load_declaration(config) == first

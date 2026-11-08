@@ -54,6 +54,7 @@ def build_app(
     ``GET /login/{code}`` spends a one-time code, sets the session cookie and
     redirects to ``/``; ``GET /v/{token}`` shows a value and the entity rows
     holding it; ``GET /m/{token}`` shows a masked open cell; ``GET /p/{entity}/{pk}``
+    (or ``/p/{entity}?pk=``, for a key a browser would resolve away)
     shows one entity row without secret or undeclared columns. Every other request needs a session.
     """
     cards = Cards(decl, store, engine, reflect(engine, decl.dialect))
@@ -83,14 +84,18 @@ def build_app(
         return cards.masked(request.path_params["token"])
 
     def person(request: Request) -> Row | None:
-        return cards.row(request.path_params["entity"], request.path_params["pk"])
+        # The key is a value looked up by a bound parameter, never a path to resolve.
+        pk = request.path_params.get("pk", request.query_params.get("pk"))
+        return None if pk is None else cards.row(request.path_params["entity"], pk)
 
     routes = [
         Route("/", index),
         Route("/login/{code}", login),
         Route("/v/{token}", _card(value, lambda f: value_page(*f, alarm=alarm()))),
         Route("/m/{token}", _card(masked, lambda f: masked_page(f, alarm=alarm()))),
-        Route("/p/{entity}/{pk}", _card(person, lambda f: person_page(f, alarm=alarm()))),
+        # The key takes the rest of the path: it may hold a slash (sent as %2F, decoded).
+        Route("/p/{entity}/{pk:path}", _card(person, lambda f: person_page(f, alarm=alarm()))),
+        Route("/p/{entity}", _card(person, lambda f: person_page(f, alarm=alarm()))),
     ]
     guard = Middleware(Guard, port=decl.web_port, sessions=sessions)
     return Starlette(routes=routes, middleware=[guard])

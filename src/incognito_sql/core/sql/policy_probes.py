@@ -14,6 +14,8 @@ ORDERING = (exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Between, exp.NEQ)
 MATCHING = (exp.Like, exp.ILike)
 PROBES = (*ORDERING, *MATCHING)
 _WILDCARDS = ("%", "_")
+# T-SQL LIKE also matches a character class: `[a-z]`, `[^a]`.
+_DIALECT_WILDCARDS = {"tsql": ("[",)}
 
 
 def check_probe(
@@ -81,13 +83,14 @@ def _check_match(
     text = pattern[1]
     if not isinstance(text, exp.Literal) or not text.is_string:
         raise Rejection(Reason.LITERAL_TYPE_MISMATCH)
-    op = Operation.PREFIX if _is_prefix(text.name) else Operation.CONTAINS
+    op = Operation.PREFIX if _is_prefix(text.name, lin.decl.dialect) else Operation.CONTAINS
     if not all(admits(ref, op) for ref in behind):
         raise Rejection(Reason.PII_OPERATION)
     return [text]
 
 
-def _is_prefix(pattern: str) -> bool:
+def _is_prefix(pattern: str, dialect: str) -> bool:
     # `abc%` or `abc`: no wildcard but one trailing `%`.
     body = pattern.removesuffix("%")
-    return bool(body) and not any(w in body for w in _WILDCARDS)
+    wildcards = _WILDCARDS + _DIALECT_WILDCARDS.get(dialect, ())
+    return bool(body) and not any(w in body for w in wildcards)

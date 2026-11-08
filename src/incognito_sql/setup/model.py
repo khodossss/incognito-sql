@@ -4,11 +4,17 @@ Two faces read the same data: `guide` prints it for an agent, the wizard walks a
 through it in a terminal. Neither holds steps of its own.
 """
 
+import os
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
 Answers = dict[str, str | list[str]]  # never a secret: a secret step keeps only its NAME
+
+# Linux and macOS keep no variable for the user: there a step's secrets go to a file.
+POSIX = sys.platform != "win32"
 
 
 class Who(StrEnum):
@@ -17,6 +23,10 @@ class Who(StrEnum):
     AGENT = "agent"
     HUMAN = "human"  # in the human's own terminal or client, never through the chat
     ADMIN = "admin"  # the human, as an administrator
+
+
+class Refused(Exception):  # noqa: N818 -- a step refuses: said as is
+    """A step's ``act`` did not do its part; the message repeats no path and no value."""
 
 
 class Kind(StrEnum):
@@ -59,7 +69,11 @@ class Step:
     ``run`` is the argv of an `incognito-sql` command, its words templates over the
     answers (``{client}``); a step outside this CLI (an OS account, a restart) has none
     and says what to do; its ``act``, if any, does it in process for the wizard (the agent
-    follows ``say``). ``when`` skips the step unless it holds for the answers.
+    follows ``say``). ``when`` skips the step unless it holds for the answers; ``platform``
+    keeps it to one side, ``posix`` (Linux and macOS) or ``windows``. ``env_file`` names
+    the file a command keeps or reads its variables in where the OS keeps none for the
+    user: there the command gets ``--env-file`` with it. ``then`` is what the wizard asks
+    after the command did its part, when the command only prints what is run next.
     """
 
     id: str
@@ -72,10 +86,17 @@ class Step:
     when: Callable[[Answers], bool] | None = None
     only: str = ""  # ``when`` in words, for the guide
     act: Callable[[Answers], None] | None = None  # what it does in process with no command
+    platform: str = ""  # posix | windows; both when empty
+    env_file: str = ""
+    then: str = ""
 
-    def applies(self, answers: Answers) -> bool:
-        """Tell whether the step runs for these answers."""
-        return self.when is None or self.when(answers)
+    def applies(self, answers: Answers, *, posix: bool = False) -> bool:
+        """Tell whether the step runs for these answers on this side (``posix``)."""
+        return self.on(posix=posix) and (self.when is None or self.when(answers))
+
+    def on(self, *, posix: bool) -> bool:
+        """Tell whether the step belongs to this side at all."""
+        return self.platform in ("", side(posix=posix))
 
 
 @dataclass(frozen=True)
@@ -101,6 +122,7 @@ def _derived(values: dict[str, str]) -> dict[str, str]:
     if "config" in values or "config" in out:
         config = values.get("config") or out["config"]
         out["before"] = config.removesuffix(".yaml") + ".before.yaml"
+    out["config_home"] = os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config").as_posix()
     return out
 
 
@@ -115,8 +137,19 @@ def fill(text: str, answers: Answers) -> str:
     return text.format_map(_Fill({**_derived(values), **values}))
 
 
-def render(step: Step, answers: Answers) -> list[str] | None:
-    """Return the step's argv for these answers, or None for a step outside this CLI."""
+def side(*, posix: bool) -> str:
+    """Return the name of a ``Step.platform``: ``posix`` or ``windows``."""
+    return "posix" if posix else "windows"
+
+
+def render(step: Step, answers: Answers, *, posix: bool = False) -> list[str] | None:
+    """Return the step's argv for these answers, or None for a step outside this CLI.
+
+    On Linux and macOS (``posix``) a step with an ``env_file`` names it to the command.
+    """
     if step.run is None:
         return None
-    return [fill(word, answers) for word in step.run]
+    argv = [fill(word, answers) for word in step.run]
+    if posix and step.env_file:
+        argv += ["--env-file", fill(step.env_file, answers)]
+    return argv

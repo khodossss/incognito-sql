@@ -8,6 +8,81 @@ All notable changes to incognito-sql are listed here. The format follows
 are when the stage was finished. Numbers from the benchmark are in
 [docs/benchmark.md](docs/benchmark.md), not here.
 
+## [Unreleased]
+
+## [0.1.4] - 2026-11-08
+
+### Added
+
+- `guide` and `setup` run to their end on Linux and macOS. There the OS keeps no
+  variable for the user, so the steps name the file secrets go to: `{folder}/demo.env`
+  for the demo, `~/.config/incognito-sql/<name>.env` (folder 700, file 600) for your own
+  database, and the client's entry starts `serve --env-file` with it. In the closed case
+  the human's token goes to `~/.config/incognito-sql/<name>-client.env`, which a new
+  step loads in the shell's profile.
+
+### Changed
+
+- The literal budget counts each spelling of a literal as its own unit. `'anna ivanova'`
+  and `'Anna Ivanova'` used to cost one unit, while for a value no answer had shown yet
+  they answered differently: the exact case and spaces of a value could be tried for
+  free.
+
+### Fixed
+
+- `setup` waits for the `claude mcp add` command that Claude Code's step prints, instead
+  of asking to restart the client before the server was added.
+- `open_cards` takes the port and issues the sign-in code in one look: a setup reopened
+  by another call in between could open `http://127.0.0.1:None/login/…` and report it
+  opened, or fail on closed sessions (issue #1, reported by Matt Abate).
+- `open_cards` with `web_enabled: false` says the cards are off, not that another
+  program holds their port.
+- The project server takes a declaration saved while it was being read: it stamped the
+  old content with the new file's time and kept it until the next edit, so a column
+  changed to `identifier` could still return its values. The stamp is now the hash of
+  the bytes read.
+- `draft_declaration` over an existing declaration only lists contradictions: it no
+  longer writes the database file's DSN into the project's `.env`, which moved `query`
+  to another database or shadowed the variable named by `dsn_env`.
+- The project server serves the cards once their port is free, without an edit of the
+  declaration: a port held at the start kept `open_cards` refusing and
+  `human_sees_more` false.
+- Cards that cannot open no longer break every project tool: `query` and
+  `setup_status` answer, and `open_cards` says why there are no cards.
+- `setup_status` reads the open setup and its cards in one look, and says why no cards
+  are served (off, cannot open, port held).
+- A person card opens when its key holds a slash (`A/1`) or is a dot segment (`..`):
+  both answered 404.
+- The project's `.env` keeps one line per variable: a DSN written as `NAME = value`, or
+  after a BOM, was repeated and the old value still won.
+- A sort position in parentheses, `ORDER BY (1)`, counts as a probe like `ORDER BY 1`:
+  with `probe_budget: 0` it sorted by an identifier column instead of answering
+  `probes_off`, and otherwise it spent nothing from the probe budget.
+- On SQL Server a `LIKE` pattern with a bracket class (`[a-z]`, `[^a]`) is a `contains`
+  probe, not a `prefix` one: `'[ -~][ -~][ -~]'` passed under `allow: [prefix]` while
+  it measured the value's length.
+- On SQLite a whole number compared with a `NUMERIC` or `DECIMAL` identifier column is
+  bound as an integer: a value such as 12345678901234567 was bound as a float, lost
+  precision and found no row, by literal or by token.
+- Parallel queries in one server no longer fail with `internal_error`: the query rate
+  shared its database connection between threads without a lock.
+- `setup --case change` no longer asks to confirm when the diff widens nothing, and
+  keeps a change that only narrows: an Enter on that question put the old config back.
+- `setup --case change` puts the config back when the changed one does not load, and
+  says why in one line that repeats no value of the config, instead of a traceback.
+- The `columns` step run again on a config already decided (`setup --case own --from
+  columns`) proposes the classes and tables of people it declares: it wrote
+  `columns: {}` and `entities: []`.
+- `setup --case projects` asks which config gets the cards' port: it ran
+  `set <config> web_port …`. The demo's cards step names the demo's config.
+- `check` reads the client settings that `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME`
+  move, as `skill` already did: an entry with the DSN in its `env` there went unnoticed.
+- `assess` names tables and columns as the database spells them: on Postgres a table
+  such as `"Clients"` failed with code 2.
+- `env` and `secret` refuse an env file that is not UTF-8 in one line instead of a
+  traceback; `secret` says it before the password is typed. A value with any line break
+  (`\f`, `\x85`, ` `, …) is refused: the file's reader split it into lines.
+
 ## [0.1.3] - 2026-11-05
 
 ### Fixed

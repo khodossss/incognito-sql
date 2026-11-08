@@ -8,7 +8,14 @@ import pytest
 
 from incognito_sql.core.config import load_declaration
 from incognito_sql.init.run import run_init
-from incognito_sql.setup.columns import HIDDEN, Proposal, apply_classes, proposals
+from incognito_sql.setup.columns import (
+    HIDDEN,
+    Proposal,
+    apply_classes,
+    decided_entities,
+    proposals,
+)
+from incognito_sql.setup.model import Refused
 from incognito_sql.setup.widen import put_back_unless_confirmed, widenings
 
 if TYPE_CHECKING:
@@ -70,3 +77,31 @@ def test_a_widening_unconfirmed_is_put_back(scaffold: Path, tmp_path: Path) -> N
     answers: Answers = {"config": str(scaffold), "widened": ["no"]}
     put_back_unless_confirmed(answers)
     assert scaffold.read_text("utf-8") == before.read_text("utf-8")
+
+
+def test_a_change_that_does_not_load_is_put_back_and_refused(
+    scaffold: Path, tmp_path: Path
+) -> None:
+    before = tmp_path / "w.before.yaml"
+    before.write_text(scaffold.read_text("utf-8"), "utf-8")
+    scaffold.write_text("columns: [zqtyped]\n", "utf-8")
+    assert widenings(before, scaffold) == []
+    with pytest.raises(Refused) as refused:
+        put_back_unless_confirmed({"config": str(scaffold), "widened": []})
+    assert scaffold.read_text("utf-8") == before.read_text("utf-8")
+    assert "changed config does not load" in str(refused.value)
+    assert "zqtyped" not in str(refused.value)
+
+
+def test_a_decided_config_proposes_what_it_declares(scaffold: Path) -> None:
+    classes = {("people", "id"): "open", ("people", "full_name"): "identifier"}
+    assert apply_classes(scaffold, classes, [("people", "id")]) is None
+    assert proposals(scaffold) == [
+        Proposal("people", "id", "open", ""),
+        Proposal("people", "full_name", "identifier", ""),
+    ]
+    assert decided_entities(scaffold) == {"people": "id"}
+
+
+def test_a_scaffold_declares_no_people_yet(scaffold: Path) -> None:
+    assert decided_entities(scaffold) is None

@@ -37,8 +37,8 @@ Following up on a value
   to an identifier column: `WHERE full_name = 'tk_abcdefghijklmnop'`. It matches every
   spelling of the value, in any identifier column.
 - Or compare with a literal a human gave you: `WHERE full_name = 'Ivan Petrov'`. Distinct
-  literals are limited per session and per hour for the whole installation (refusal
-  `literal_budget`).
+  literals, each spelling on its own, are limited per session and per hour for the whole
+  installation (refusal `literal_budget`).
 
 What is refused (the answer is `{"error": <reason>, ...}`)
 - `hidden_column`: some columns are hidden; `describe` counts them but never names them, and

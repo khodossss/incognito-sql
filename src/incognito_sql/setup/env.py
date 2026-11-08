@@ -42,7 +42,7 @@ def run_env(args: "argparse.Namespace", for_user: ForUser | None) -> int:
         value = f"{args.dialect}:///{args.file.resolve().as_posix()}"
     try:
         where = keep(args.name, value, args.env_file, for_user)
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:  # the type only: the path may be anything
         return _fail(f"cannot keep it: {type(exc).__name__}", EXIT_FAILED)
     sys.stderr.write(f"incognito-sql: {args.name} set in {where}\n")
     return 0

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from incognito_sql.setup.console import interactive
 from incognito_sql.setup.env import add_env_parser, run_env
 from incognito_sql.setup.guide import add_guide_parser, run_guide
+from incognito_sql.setup.model import POSIX
 from incognito_sql.setup.secret import Terminal, add_secret_parser, run_secret
 from incognito_sql.setup.setkey import add_set_parser, run_set
 from incognito_sql.setup.skill import Place, add_skill_parser, run_skill
@@ -28,7 +29,7 @@ def _setup(args: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
-    "guide": lambda a: run_guide(a.case, a.start),
+    "guide": lambda a: run_guide(a.case, a.start, posix=POSIX),
     "skill": lambda a: run_skill(a, Place.here()),
     "secret": lambda a: run_secret(a, Terminal(interactive(), getpass.getpass, user_variable())),
     "env": lambda a: run_env(a, user_variable()),

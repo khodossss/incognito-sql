@@ -147,3 +147,26 @@ def test_every_step_says_what_it_is_once() -> None:
     script = Script("shop")
     walk(Case("t", "", (step,)), script.terminal(), Calls())
     assert script.text().count("The name of <thing>.") == 1
+
+
+def test_no_option_to_confirm_asks_nothing_and_confirms_nothing() -> None:
+    seen: list[object] = []
+    ask = Question("widened", "Open it?", Kind.YESNO, options=lambda _: [], default="no")
+    step = Step("confirm", Who.HUMAN, "Confirm.", ask=ask, act=lambda a: seen.append(a["widened"]))
+    script = Script()
+    assert walk(Case("t", "", (step,)), script.terminal(), Calls()) == {"widened": []}
+    assert "Open it?" not in script.text()
+    assert seen == [[]]
+
+
+def test_a_changed_config_that_does_not_load_is_put_back_and_said_quietly(tmp_path: Path) -> None:
+    config, before = tmp_path / "shop.yaml", tmp_path / "shop.before.yaml"
+    good = 'dsn_env: "S_DSN"\ndialect: sqlite\ncolumns: {"t": {"n": identifier}}\nentities: []\n'
+    before.write_text(good, encoding="utf-8")
+    config.write_text(good.replace("identifier", "idenitfier"), encoding="utf-8")
+    script = Script(str(config), "n")  # the config; then "not done" after the refusal
+    with pytest.raises(Stopped):
+        walk(case("change"), script.terminal(), Calls(), start="confirm")
+    assert config.read_text(encoding="utf-8") == good
+    assert "does not load" in script.text()
+    assert "idenitfier" not in script.text()

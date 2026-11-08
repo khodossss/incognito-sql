@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from incognito_sql.core.sql.bind_domain import Decimals, Domain, Integers, Money
+from incognito_sql.core.sql.bind_domain import Decimals, Domain, Integers, Money, Numeric
 from incognito_sql.core.sql.bind_forms import Booleans, Dates, Nothing, Stamps, Texts, Uuids
 from incognito_sql.core.sql.bind_type import DOUBLE, INT64, SINGLE, bind_domain
 
@@ -87,7 +87,8 @@ def test_check_keeps_only_values_the_type_holds(domain: Domain, raw: str, expect
         ("duckdb", "HUGEINT", Integers(-(1 << 127), 1 << 127)),
         ("postgres", "BIGINT", INT64),
         ("sqlite", "INTEGER", INT64),
-        ("sqlite", "NUMERIC(10, 2)", DOUBLE),
+        ("sqlite", "NUMERIC(10, 2)", Numeric(INT64, DOUBLE)),
+        ("sqlite", "DOUBLE PRECISION", DOUBLE),
         ("sqlite", "DATE", Texts()),
         ("postgres", "VARCHAR(20)", Texts(no_nul=True)),
         ("tsql", "NVARCHAR(10)", Texts()),

@@ -109,6 +109,8 @@ def draft_declaration(  # noqa: PLR0913 -- the tool's own arguments
     text += f"web_port: {port}\n"
     try:
         place.prepare()
+        if database_file is not None:  # kept only with the draft that names it
+            dsns.keep(place.env_file, name, dsn)
         place.config.write_text(text, encoding="utf-8")
     except OSError as exc:
         msg = f"cannot write the declaration: {type(exc).__name__}"
@@ -129,7 +131,7 @@ def _dsn(
     database_file: Path | None,
     find: Callable[[str, Path], dsns.Found | None],
 ) -> tuple[str, str]:
-    """Return the DSN's variable name and the DSN: a database file's is kept in the project."""
+    """Return the DSN's variable name and the DSN; nothing is written here."""
     if dsn_env is not None and not valid_variable(dsn_env):  # a DSN, perhaps: never repeated
         msg = "dsn_env takes a variable's NAME in upper case (e.g. SHOP_DSN)"
         raise ActionError(msg)
@@ -142,10 +144,7 @@ def _dsn(
             msg = "database_file is no file"
             raise ActionError(msg)
         dsn = prefix + database_file.resolve().as_posix()
-        name = dsn_env or FILE_DSN
-        place.prepare()
-        dsns.keep(place.env_file, name, dsn)
-        return name, dsn
+        return dsn_env or FILE_DSN, dsn
     if not dsn_env:
         msg = "give dsn_env, the variable the human set with `secret`, or database_file"
         raise ActionError(msg)

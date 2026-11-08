@@ -32,19 +32,22 @@ def add_guide_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPars
     guide.add_argument("--from", dest="start", metavar="STEP", help="from this step (with --case)")
 
 
-def run_guide(name: str | None, start: str | None) -> int:
-    """Print the guide: every case, or one, or one from a step on."""
+def run_guide(name: str | None, start: str | None, *, posix: bool) -> int:
+    """Print the guide of this side (``posix``): every case, or one, or one from a step on."""
     if start is not None and name is None:
         return _fail("--from goes with --case")
     chosen = CASES if name is None else (case(name),)
-    if start is not None and start not in (s.id for s in chosen[0].steps):
+    if start is not None and start not in (s.id for s in chosen[0].steps if s.on(posix=posix)):
         return _fail("--from names no step of this case: see `incognito-sql guide --case`")
-    sys.stdout.write(text(chosen, start))
+    sys.stdout.write(text(chosen, start, posix=posix))
     return 0
 
 
-def text(cases: tuple[Case, ...], start: str | None = None) -> str:
-    """Return the guide for these cases; ``start`` skips the steps before it."""
+def text(cases: tuple[Case, ...], start: str | None = None, *, posix: bool = False) -> str:
+    """Return the guide for these cases; ``start`` skips the steps before it.
+
+    ``posix``: the steps of Linux and macOS, whose commands name the files secrets go to.
+    """
     out = [f"incognito-sql {_version()}: setup guide\n", RULE]
     if len(cases) > 1:
         out.append("Ask the human which case is theirs:\n")
@@ -54,11 +57,11 @@ def text(cases: tuple[Case, ...], start: str | None = None) -> str:
         steps = one.steps
         if start is not None:
             steps = steps[[s.id for s in steps].index(start) :]
-        out.extend(_step(step) for step in steps)
+        out.extend(_step(step, posix=posix) for step in steps if step.on(posix=posix))
     return "".join(out)
 
 
-def _step(step: Step) -> str:
+def _step(step: Step, *, posix: bool) -> str:
     lines = [f"\n[{step.id}] {_DOER[step.who]}" + (f", only {step.only}" if step.only else "")]
     lines.append(f"  {fill(step.say, {})}")
     if step.ask is not None:
@@ -66,7 +69,7 @@ def _step(step: Step) -> str:
         detail = ", ".join(options) if options else step.ask.hint or step.ask.kind.value
         default = f"; default {step.ask.default}" if step.ask.default else ""
         lines.append(f"  ask: {step.ask.text} ({detail}{default})")
-    argv = render(step, {})
+    argv = render(step, {}, posix=posix)
     if argv is not None:
         lines.append(f"  run: {shell.join(['incognito-sql', *argv])}")
     if step.writes:

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from incognito_sql.setup.cases import CASES, case
+from incognito_sql.setup.model import POSIX
 from incognito_sql.wizard.prompts import Prompter
 from incognito_sql.wizard.walk import Call, Stopped, walk
 
@@ -35,7 +36,7 @@ def run_setup(
         return _fail("setup asks its questions in a terminal; an agent reads `incognito-sql guide`")
     if start is not None and name is None:
         return _fail("--from goes with --case")
-    if start is not None and start not in (s.id for s in case(name or "").steps):
+    if start is not None and start not in _ids(name or ""):
         return _fail("--from names no step of this case: see `incognito-sql guide --case`")
     ask = prompter()
     if name is None:
@@ -44,7 +45,7 @@ def run_setup(
             ask.tell(f"  {one.name}: {one.choose_when}")
         name = ask.one("Which case is yours?", [c.name for c in CASES], CASES[0].name)
     try:
-        walk(case(name), ask, call, start)
+        walk(case(name), ask, call, start, posix=POSIX)
     except Stopped as exc:
         return exc.code
     except (KeyboardInterrupt, EOFError):  # Ctrl+C, or the input closed
@@ -52,6 +53,11 @@ def run_setup(
         return EXIT_INTERRUPTED
     ask.tell("\nThe setup is done.")
     return 0
+
+
+def _ids(name: str) -> list[str]:
+    """Return the ids of the case's steps on this side."""
+    return [s.id for s in case(name).steps if s.on(posix=POSIX)]
 
 
 def _fail(message: str) -> int:

@@ -4,7 +4,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 from incognito_sql import shell
-from incognito_sql.setup.model import Answers, Case, Kind, Question, Step, Who, fill, render
+from incognito_sql.setup.model import (
+    Answers,
+    Case,
+    Kind,
+    Question,
+    Refused,
+    Step,
+    Who,
+    fill,
+    render,
+)
 from incognito_sql.setup.widen import YES
 from incognito_sql.wizard.columns import NotWritten, decide
 from incognito_sql.wizard.prompts import Prompter
@@ -23,17 +33,20 @@ class Stopped(Exception):  # noqa: N818 -- the human stopped the walk: said as i
         self.code = code
 
 
-def walk(case: Case, prompter: Prompter, call: Call, start: str | None = None) -> Answers:
+def walk(
+    case: Case, prompter: Prompter, call: Call, start: str | None = None, *, posix: bool = False
+) -> Answers:
     """Walk ``case`` from ``start`` (or its first step); return the answers.
 
     Steps before ``start`` only ask what fills later commands; they run nothing.
+    ``posix``: the steps of Linux and macOS, whose secrets go to files.
     Raises ``Stopped`` when a step fails or the human does not go on.
     """
     answers: Answers = {}
     reached = start is None
     for step in case.steps:
         reached = reached or step.id == start
-        if not step.applies(answers):
+        if not step.applies(answers, posix=posix):
             continue
         if reached:
             prompter.tell(f"\n[{step.id}] {fill(step.say, answers)}")
@@ -42,7 +55,7 @@ def walk(case: Case, prompter: Prompter, call: Call, start: str | None = None) -
         if not reached:
             continue
         try:
-            _do(step, answers, prompter, call)
+            _do(step, answers, prompter, call, posix=posix)
         except Stopped:
             resume = f"incognito-sql setup --case {case.name} --from {step.id}"
             prompter.tell(f"Stopped. Go on later with: {resume}")
@@ -55,7 +68,7 @@ def _answer(question: Question, answers: Answers, prompter: Prompter) -> None:
     kind = question.kind
     if kind is Kind.CHOICE:
         answers[question.id] = prompter.one(question.text, options, question.default)
-    elif kind is Kind.YESNO and options:  # one answer per option, e.g. per WIDENED line
+    elif kind is Kind.YESNO and question.options is not None:  # one per option: WIDENED lines
         said: list[str] = []
         for option in options:
             prompter.tell(f"  {option}")
@@ -71,8 +84,8 @@ def _yesno(text: str, question: Question, prompter: Prompter) -> str:
     return YES if prompter.yesno(text, default=question.default == YES) else "no"
 
 
-def _do(step: Step, answers: Answers, prompter: Prompter, call: Call) -> None:
-    argv = render(step, answers)
+def _do(step: Step, answers: Answers, prompter: Prompter, call: Call, *, posix: bool) -> None:
+    argv = render(step, answers, posix=posix)
     try:
         if step.ask is not None and step.ask.kind is Kind.COLUMNS:
             answers[step.ask.id] = decide(Path(fill("{config}", answers)), prompter)
@@ -82,6 +95,10 @@ def _do(step: Step, answers: Answers, prompter: Prompter, call: Call) -> None:
             return
     except NotWritten:
         raise Stopped(1) from None
+    except Refused as exc:  # its message repeats no path and no value
+        prompter.tell(str(exc))
+        _go_on(step, answers, prompter)
+        return
     except OSError as exc:  # a file the step reads is missing: its text may hold the path
         prompter.tell(f"The step could not read or write its file ({type(exc).__name__}).")
         _go_on(step, answers, prompter)
@@ -90,6 +107,11 @@ def _do(step: Step, answers: Answers, prompter: Prompter, call: Call) -> None:
         if _waits(step):
             _go_on(step, answers, prompter)
         return
+    _command(step, argv, answers, prompter, call)
+
+
+def _command(step: Step, argv: list[str], answers: Answers, prompter: Prompter, call: Call) -> None:
+    """Run the step's command, or show an administrator's; wait where it asks to."""
     if step.who is Who.ADMIN:  # the wizard runs as the human, never as an administrator
         prompter.tell("In a terminal opened as administrator, run:")
         prompter.tell("  " + shell.join(["incognito-sql", *argv]))
@@ -100,6 +122,8 @@ def _do(step: Step, answers: Answers, prompter: Prompter, call: Call) -> None:
     if code != 0:
         prompter.tell(f"The command ended with code {code}.")
         _go_on(step, answers, prompter)
+    elif step.then and not prompter.yesno(step.then, default=True):  # it printed the next one
+        raise Stopped(1)
 
 
 def _waits(step: Step) -> bool:

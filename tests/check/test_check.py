@@ -252,3 +252,21 @@ def test_a_path_this_os_cannot_name_proves_nothing(
 
     monkeypatch.setattr(Path, "open", invalid)
     assert access(tmp_path / "x") is Access.MISSING
+
+
+@pytest.mark.parametrize(
+    ("variable", "where"),
+    [
+        ("CLAUDE_CONFIG_DIR", Path(".claude.json")),
+        ("XDG_CONFIG_HOME", Path("opencode") / "opencode.json"),
+    ],
+)
+def test_a_user_file_a_variable_moved_is_read(variable: str, where: Path, tmp_path: Path) -> None:
+    moved = tmp_path / "zqmoved"
+    (moved / where).parent.mkdir(parents=True, exist_ok=True)
+    entry = {"command": "incognito-sql", "args": ["serve"], "env": {"SHOP_DSN": "sqlite:///x"}}
+    (moved / where).write_text(json.dumps({"mcpServers": {"s": entry}}), encoding="utf-8")
+    found = client_findings(client_settings(tmp_path / "home", tmp_path, {variable: str(moved)}))
+    assert len(found) == 1, variable
+    assert "with its secrets in the file" in found[0].what
+    assert "zqmoved" not in found[0].what

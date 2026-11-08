@@ -54,7 +54,10 @@ incognito-sql secret SHOP_DSN --template 'postgresql+psycopg://reader:{password}
 
 `secret` reads the password with hidden input, encodes it for the URL, and keeps the DSN
 for your user (Windows; restart the client afterwards) or in `--env-file`, a `KEY=VALUE`
-file only you can read (elsewhere). It prints only the variable's name, and refuses to run
+file only you can read. On Linux and macOS the OS keeps no variable for the user, so the
+setup's steps name the file themselves: `~/.config/incognito-sql/<name>.env` (under
+`$XDG_CONFIG_HOME` when set) for your own database, outside the project and the agent's
+folder, and the client's entry starts `serve --env-file` with it. It prints only the variable's name, and refuses to run
 when its input is no console: a pipe or the null device, which is what an agent's shell
 gives a command (observed in Claude Code on Windows). A harness that gives its commands a
 real terminal could run it, so keep this step your own. `--generate key` and

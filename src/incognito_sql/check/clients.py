@@ -7,10 +7,20 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from incognito_sql.check.probes import Finding
+from incognito_sql.connect.homes import config_home
 
 _NAMES = ("incognito-sql", "incognito_sql")
 # A value that only names a variable the client fills in: `${env:X}`, `{env:X}`, `${X}`.
 _REFERENCE = re.compile(r"\$?\{(?:env:)?[A-Za-z_][A-Za-z0-9_]*\}")
+# A user file a variable moved: its label, and its place in the client's config folder.
+_MOVED = {
+    "claude-code": ("Claude Code file ($CLAUDE_CONFIG_DIR/.claude.json)", Path(".claude.json")),
+    "opencode": (
+        "OpenCode file ($XDG_CONFIG_HOME/opencode/opencode.json)",
+        Path("opencode", "opencode.json"),
+    ),
+    "codex": ("Codex file ($CODEX_HOME/config.toml)", Path("config.toml")),
+}
 
 
 def client_settings(home: Path, cwd: Path, environ: Mapping[str, str]) -> list[tuple[str, Path]]:
@@ -19,7 +29,6 @@ def client_settings(home: Path, cwd: Path, environ: Mapping[str, str]) -> list[t
     A finding names the file by its label: a path built from a variable such as
     CODEX_HOME may hold anything pasted there, and is not repeated.
     """
-    codex = environ.get("CODEX_HOME")
     files = [
         ("Claude Code project file (.mcp.json)", cwd / ".mcp.json"),
         ("Cursor project file (.cursor/mcp.json)", cwd / ".cursor" / "mcp.json"),
@@ -37,8 +46,10 @@ def client_settings(home: Path, cwd: Path, environ: Mapping[str, str]) -> list[t
         ),
         ("Claude Desktop file (Linux)", home / ".config" / "Claude" / "claude_desktop_config.json"),
     ]
-    if codex:
-        files.append(("Codex file ($CODEX_HOME/config.toml)", Path(codex) / "config.toml"))
+    for client, (label, name) in _MOVED.items():
+        base, variable = config_home(client, home, environ)
+        if variable is not None:
+            files.append((label, base / name))
     if "APPDATA" in environ:
         path = Path(environ["APPDATA"]) / "Claude" / "claude_desktop_config.json"
         files.append(("Claude Desktop file (Windows)", path))

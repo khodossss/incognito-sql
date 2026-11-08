@@ -60,8 +60,11 @@ def user_value(name: str) -> str | None:
 
 
 def keep(env_file: Path, name: str, value: str) -> None:
-    """Add or replace ``name=value`` in the project's `.env` (only DSNs that are no secret)."""
-    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
-    kept = [line for line in lines if not line.startswith(f"{name}=")]
+    """Add or replace ``name=value`` in the project's `.env` (only DSNs that are no secret).
+
+    A line is the variable's however `load_env_file` reads it: spaces around the name, a BOM.
+    """
+    text = env_file.read_text(encoding="utf-8-sig") if env_file.exists() else ""
+    kept = [line for line in text.splitlines() if line.partition("=")[0].strip() != name]
     kept.append(f"{name}={value}")
     env_file.write_text("\n".join(kept) + "\n", encoding="utf-8")

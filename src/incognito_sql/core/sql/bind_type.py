@@ -10,7 +10,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from incognito_sql.core.errors import Reason, Rejection
-from incognito_sql.core.sql.bind_domain import Decimals, Domain, Floats, Integers, Money
+from incognito_sql.core.sql.bind_domain import Decimals, Domain, Floats, Integers, Money, Numeric
 from incognito_sql.core.sql.bind_forms import Booleans, Dates, Nothing, Stamps, Texts, Uuids
 from incognito_sql.core.sql.typefamily import (
     DECIMAL_TYPES,
@@ -90,7 +90,10 @@ def bind_domain(column_type: str, dialect: str) -> Domain:
         return _domain(target, dialect)
     base = base_type(column_type)
     if dialect == "sqlite":  # by affinity; sqlite3 binds at most a signed 64-bit integer
-        return INT64 if base in INTEGER_TYPES else DOUBLE if base in DECIMAL_TYPES else Texts()
+        if base in DECIMAL_TYPES:  # NUMERIC affinity stores a whole number as an integer
+            real = any(part in base for part in ("REAL", "FLOA", "DOUB"))
+            return DOUBLE if real else Numeric(INT64, DOUBLE)
+        return INT64 if base in INTEGER_TYPES else Texts()
     return INT64 if cast_group(column_type) == "integer" else Texts(no_nul=dialect == "postgres")
 
 

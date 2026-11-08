@@ -10,6 +10,9 @@ from incognito_sql.setup.common import CLIENT, DIALECT, RESTART, VARIABLE, conne
 from incognito_sql.setup.model import FILE_DIALECTS, Case, Kind, Question, Step, Who
 
 _SECRETS = "{folder}/secrets.env"
+# The human's own client reads the token from the environment: off Windows a file of the
+# user's, loaded by their shell.
+_CLIENT_ENV = "{config_home}/incognito-sql/{name}-client.env"
 _URL = "http://127.0.0.1:{port}/mcp"
 
 CLOSED = Case(
@@ -138,6 +141,17 @@ CLOSED = Case(
             "administrator's terminal showed. Only its variable reaches the client's entry.",
             run=("secret", TOKEN_ENV),
             writes=(f"the variable {TOKEN_ENV}",),
+            env_file=_CLIENT_ENV,
+        ),
+        Step(
+            "client-profile",
+            Who.HUMAN,
+            "The human, in their own shell's profile (~/.profile, ~/.zprofile): the line "
+            f"`set -a; . {_CLIENT_ENV}; set +a`, so the client starts with {TOKEN_ENV}; "
+            "then log out and in again.",
+            ask=Question("profiled", "Added the line and logged in again?", Kind.NONE),
+            writes=("the shell's profile",),
+            platform="posix",
         ),
         *connect("--url", _URL, "--name", "{name}"),
         RESTART,

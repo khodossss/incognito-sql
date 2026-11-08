@@ -1,10 +1,13 @@
 """Cases where the client starts the server: the demo, an own database, several projects."""
 
 from incognito_sql.core.config.protection import PRESETS
-from incognito_sql.setup.common import CARDS, CLIENT, DIALECT, PROBE, RESTART, VARIABLE, connect
+from incognito_sql.setup.common import CLIENT, DIALECT, PROBE, RESTART, VARIABLE, cards, connect
 from incognito_sql.setup.model import FILE_DIALECTS, Answers, Case, Kind, Question, Step, Who
 
 _DEMO_CONFIG = "{folder}/shop.yaml"
+_DEMO_ENV = "{folder}/demo.env"  # an invented DSN: no password in it
+# The password stays out of the project and the agent's folder.
+_OWN_ENV = "{config_home}/incognito-sql/{name}.env"
 
 
 def _file(answers: Answers) -> bool:
@@ -32,16 +35,17 @@ DEMO = Case(
         Step(
             "demo-dsn",
             Who.AGENT,
-            "Keep DEMO_SHOP_DSN for the user, where the client starts. Its value is "
-            "invented, so the agent sets it itself. On Linux and macOS add "
-            "`--env-file {folder}/demo.env` here and to `connect`.",
+            "Keep DEMO_SHOP_DSN where the client's server reads it: for the user on "
+            f"Windows, in {_DEMO_ENV} on Linux and macOS. Its value is invented, so the "
+            "agent sets it itself.",
             run=("env", "DEMO_SHOP_DSN", "--file", "{folder}/shop.db"),
             writes=("the variable DEMO_SHOP_DSN",),
+            env_file=_DEMO_ENV,
         ),
-        *connect("--config", _DEMO_CONFIG),
+        *connect("--config", _DEMO_CONFIG, env_file=_DEMO_ENV),
         RESTART,
         PROBE,
-        CARDS,
+        cards(_DEMO_CONFIG, _DEMO_ENV),
     ),
 )
 
@@ -72,6 +76,7 @@ OWN = Case(
             ask=Question("file", "Path to the database file?", Kind.PATH),
             run=("env", "{var}", "--file", "{file}", "--dialect", "{dialect}"),
             writes=("the variable {var}",),
+            env_file=_OWN_ENV,
             when=_file,
             only="for a database file (sqlite, duckdb)",
         ),
@@ -97,9 +102,11 @@ OWN = Case(
             Who.HUMAN,
             "The human runs this in their own terminal and types the password there; it "
             "never passes through the chat. On Windows, then restart the client and go on "
-            "from step `init` (`incognito-sql guide --case own --from init`).",
+            "from step `init` (`incognito-sql guide --case own --from init`). On Linux and "
+            f"macOS it goes to {_OWN_ENV}, readable by the user only, outside the project.",
             run=("secret", "{var}", "--template", "{scheme}://{user}:{{password}}@{host}"),
             writes=("the variable {var}",),
+            env_file=_OWN_ENV,
             when=lambda a: not _file(a),
             only="for a database server",
         ),
@@ -110,6 +117,7 @@ OWN = Case(
             "local sample. No value is printed.",
             run=("init", "--dsn-env", "{var}", "--dialect", "{dialect}", "--out", "{config}"),
             writes=("{config}",),
+            env_file=_OWN_ENV,
         ),
         Step(
             "columns",
@@ -147,8 +155,9 @@ OWN = Case(
             "Run init again: it lists contradictions. Settle each with the human.",
             run=("init", "--dsn-env", "{var}", "--dialect", "{dialect}", "--out", "{config}"),
             done="contradictions: 0",
+            env_file=_OWN_ENV,
         ),
-        *connect("--config", "{config}", "--name", "{name}"),
+        *connect("--config", "{config}", "--name", "{name}", env_file=_OWN_ENV),
         RESTART,
         Step(
             "check",
@@ -157,8 +166,9 @@ OWN = Case(
             "around the server.",
             run=("check", "--config", "{config}"),
             done="profile: convenient",
+            env_file=_OWN_ENV,
         ),
         PROBE,
-        CARDS,
+        cards("{config}", _OWN_ENV),
     ),
 )
