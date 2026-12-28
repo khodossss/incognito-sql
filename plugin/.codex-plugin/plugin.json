@@ -1,7 +1,7 @@
 {
   "name": "incognito-sql",
   "version": "0.2.0",
-  "description": "Set up incognito-sql: the agent queries a database through an MCP server and gets tokens in place of the values in columns you declare personal.",
+  "description": "Give your AI agent access to your database and keep personal data private: columns you declare personal come back as tokens or stay hidden, open columns as they are.",
   "author": {
     "name": "khodossss",
     "url": "https://github.com/khodossss"

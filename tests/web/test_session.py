@@ -110,3 +110,9 @@ def test_expired_digests_leave_the_file(parts: Parts, tmp_path: Path) -> None:
     finally:
         con.close()
     assert (codes, live) == (1, 0)
+
+
+def test_sessions_run_on_the_machine_clock_by_default(parts: Parts) -> None:
+    sessions = Sessions(parts.db.with_name("clock.db"), Cipher(bytes(range(32))))
+    assert sessions.valid(sessions.exchange(sessions.issue_code()))
+    sessions.close()

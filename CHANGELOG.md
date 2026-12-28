@@ -30,6 +30,9 @@ are when the stage was finished. Numbers from the benchmark are in
   an identifier column, `LIKE`, `<` `>` `<>`, sorting, `MIN` / `MAX` and `length()`, and in any
   query window functions, `SUM` / `AVG` over an expression and grouping by a key that can
   hold NULL; set `protection: permissive` to keep them.
+- The descriptions of the skill and of the plugin say what is protected: the columns declared
+  personal. They said that the agent works "without receiving the values", which is not so for
+  open columns.
 - `serve`, `service` and `check` say when the config names no profile and which one applies.
   A client hides those lines, so `describe` carries a `protection_note` for the agent to
   pass on, and the plugin's `setup_status` a `protection_notes`.

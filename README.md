@@ -1,6 +1,8 @@
 # incognito-sql
 
-**Let your AI agent answer questions over a database of personal data while the names, phones and e-mails you declare stay out of its answers.**
+**Give AI access to your database. Keep personal data private.**
+
+Easy to set up. Give your AI agent access to only the data it needs.
 
 [![PyPI](https://img.shields.io/pypi/v/incognito-sql)](https://pypi.org/project/incognito-sql/)
 [![CI](https://github.com/khodossss/incognito-sql/actions/workflows/ci.yml/badge.svg)](https://github.com/khodossss/incognito-sql/actions/workflows/ci.yml)
@@ -10,14 +12,15 @@
 
 ![Claude Code answers who spent the most in an invented shop; the customers come back as links, and the human who signed in opens each card with the real name](https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/demo.gif)
 
-incognito-sql is an MCP server for Claude Code, Codex, Cursor and OpenCode. Your agent
-writes ordinary SQL. Every name, phone number, e-mail or ID you declare comes back as a
-token: the agent can still join, group, count and filter on it, and you click it to see
-the real value.
+**You decide what is personal.** Declare the columns with names, phones, e-mails or IDs, and
+the model gets a token in place of each value. It can still join, group, count and filter on
+them, and you click a token to see the real value. **Columns you leave open reach the model
+as they are.** Columns you do not list stay hidden.
 
-It is for developers building agents and internal tools on data the model should not
-read. It is one layer, not a guarantee: what it covers depends on your declaration, the
-[profile](#choose-a-profile) and how you [install it](#a-demo-is-not-a-protected-installation).
+incognito-sql is an MCP server for Claude Code, Codex, Cursor and OpenCode, for developers
+building agents and internal tools on data the model should not read. It is one layer, not a
+guarantee: what it covers depends on your declaration, the [profile](#choose-a-profile) and
+how you [install it](#a-demo-is-not-a-protected-installation).
 
 ## One question, end to end
 

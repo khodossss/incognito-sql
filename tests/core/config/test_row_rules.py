@@ -61,3 +61,29 @@ def test_a_condition_may_not_read_a_cell_another_rule_hides(write_yaml: Writer) 
     with pytest.raises(ValidationError) as exc:
         load_declaration(write_yaml(columns=COLUMNS, row_rules=rules))
     assert "reads a column a row rule hides" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("dialect", "where"),
+    [
+        ("tsql", "[id] = 1"),
+        ("mysql", "`id` = 1"),
+        ("postgres", '"id" = 1'),
+        ("sqlite", "PEOPLE.id = 1"),  # the rule's own table, in any case
+    ],
+)
+def test_a_condition_is_written_as_the_database_writes_it(
+    write_yaml: Writer, dialect: str, where: str
+) -> None:
+    path = write_yaml(dialect=dialect, columns=COLUMNS, row_rules=_rule(where=where))
+    assert load_declaration(path).row_rules[0].where == where
+
+
+@pytest.mark.parametrize(("dialect", "city"), [("tsql", "[city]"), ("mysql", "`city`")])
+def test_a_hidden_cell_in_a_condition_is_found_in_quotes(
+    write_yaml: Writer, dialect: str, city: str
+) -> None:
+    rules = _rule() + _rule(hide="*", where=f"{city} = 'Haifa'")
+    with pytest.raises(ValidationError) as exc:
+        load_declaration(write_yaml(dialect=dialect, columns=COLUMNS, row_rules=rules))
+    assert "reads a column a row rule hides" in str(exc.value)

@@ -37,6 +37,11 @@ def test_the_query_is_read_and_audited_in_the_declared_dialect(
     assert "IIF(" in str(line["sql_tokenized"])
 
 
+def test_a_double_quoted_string_is_read_as_sqlite_reads_it(gateway: Gateway) -> None:
+    out = gateway.query('SELECT id FROM people WHERE city = "Zq Nowhere"', CONN)
+    assert out["rows"] == []
+
+
 def test_audit_ms_is_the_elapsed_milliseconds(
     gateway: Gateway, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

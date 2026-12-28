@@ -1,6 +1,6 @@
 ---
 name: incognito-sql
-description: Set up and use incognito-sql, the MCP server through which an agent queries a database holding personal data without receiving the values. Use when the user asks to connect a database through incognito-sql, to try its demo, to query such a database, to hide personal data from the agent while it writes SQL, or to change what incognito-sql hides.
+description: Set up and use incognito-sql, the MCP server that gives an agent access to a database and keeps personal data private. Columns declared personal come back as tokens or stay hidden; open columns are returned as they are. Use when the user asks to connect a database through incognito-sql, to try its demo, to query such a database, to hide personal data from the agent while it writes SQL, or to change what incognito-sql hides.
 ---
 
 # incognito-sql in this project

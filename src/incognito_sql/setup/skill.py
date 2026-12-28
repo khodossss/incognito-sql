@@ -109,8 +109,9 @@ def text(version: str | None) -> str:
     run = f'uvx "incognito-sql=={version}"' if version else "incognito-sql"
     return f"""---
 name: {NAME}
-description: Set up incognito-sql, the MCP server through which an agent queries a \
-database holding personal data without receiving the values. Use when the user asks to \
+description: Set up incognito-sql, the MCP server that gives an agent access to a \
+database and keeps personal data private. Columns declared personal come back as tokens or \
+stay hidden; open columns are returned as they are. Use when the user asks to \
 connect a database through incognito-sql, to try its demo, to hide personal data from the \
 agent while it writes SQL, or to change what an incognito-sql declaration hides.
 ---

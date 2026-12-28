@@ -130,12 +130,17 @@ def store(tmp_path: Path) -> Iterator[TokenStore]:
 def prepare_sql(store: TokenStore) -> PrepareRun:
     """Run the whole chain up to `prepare`; a Rejection propagates."""
 
-    def _run(sql: str, dialect: str = "postgres", decl: Declaration = DECL) -> Prepared:
+    def _run(
+        sql: str,
+        dialect: str = "postgres",
+        decl: Declaration = DECL,
+        catalog: Catalog = CATALOG,
+    ) -> Prepared:
         decl = decl.model_copy(update={"dialect": dialect})
         tree = parse(sql, dialect, decl.limits)
         check_nodes(tree)
-        qualified = qualify_tree(tree, CATALOG, dialect)
-        result = enforce(qualified, CATALOG, decl)
-        return prepare(qualified, result, store, CATALOG, decl, NOW)
+        qualified = qualify_tree(tree, catalog, dialect)
+        result = enforce(qualified, catalog, decl)
+        return prepare(qualified, result, store, catalog, decl, NOW)
 
     return _run
