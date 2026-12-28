@@ -69,6 +69,21 @@ def test_a_window_in_a_grouped_select_reads_only_grouped_values(
 
 
 @pytest.mark.parametrize("dialect", DIALECTS)
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT MAX(full_name) OVER () FROM people",
+        "SELECT id, MIN(phone) OVER (PARTITION BY city) FROM people",
+        "SELECT x.m FROM (SELECT MAX(full_name) OVER () AS m FROM people) AS x",
+    ],
+)
+def test_the_value_a_window_returns_is_an_identifier_still(
+    policy: PolicyRun, sql: str, dialect: str
+) -> None:
+    assert policy(sql, dialect, decl=PERMISSIVE) == Reason.PII_OPERATION
+
+
+@pytest.mark.parametrize("dialect", DIALECTS)
 def test_a_window_over_aggregates_of_the_group(policy: PolicyRun, dialect: str) -> None:
     sql = "SELECT p.city, RANK() OVER (ORDER BY COUNT(*)) FROM people p GROUP BY p.city"
     assert summary(policy(sql, dialect, decl=PERMISSIVE)) == ([], 0, 0)
