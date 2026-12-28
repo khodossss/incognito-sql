@@ -18,6 +18,7 @@ from incognito_sql.check.probes import (
     environment_findings,
     keyring_finding,
 )
+from incognito_sql.check.rights import Change, Kind
 from incognito_sql.check.run import CLOSED, OPEN, UNKNOWN, findings, report
 from incognito_sql.connect.clients import stdio
 from incognito_sql.connect.write import updated
@@ -31,6 +32,10 @@ def _nothing(_service: str, _user: str) -> str | None:
 
 def _held(_service: str, _user: str) -> str | None:
     return "a2V5"
+
+
+def _locked(_path: Path, _kind: Kind) -> Change:
+    return Change.REFUSED
 
 
 def _run(found: list[Finding]) -> tuple[int, str]:
@@ -66,6 +71,7 @@ def test_a_user_who_reaches_nothing_is_closed(
 ) -> None:
     service = tmp_path / "service"
     denied(service / "shop.tokens.db")
+    denied(service / "shop.audit.jsonl")
     found = findings(
         service / "shop.yaml",
         denied(service / "secrets.env"),
@@ -74,12 +80,18 @@ def test_a_user_who_reaches_nothing_is_closed(
         home=tmp_path,
         cwd=tmp_path,
         get_password=_nothing,
+        change=_locked,
+        held=list,
     )
     code, text = _run(found)
     assert code == CLOSED
     assert "profile: closed" in text
     assert "OPEN" not in text
     assert "note:" not in text  # the database file was probed
+    # The verdict is bounded: it is of now, and the last words name what is left to the checklist.
+    assert "every probe of this account was refused, as of now" in text
+    assert text.index("profile: closed") < text.index("not a proof that the installation is secure")
+    assert text.rstrip().endswith("docs/closed-checklist.md")
 
 
 def test_without_a_database_file_closed_says_what_it_did_not_probe(
@@ -87,6 +99,7 @@ def test_without_a_database_file_closed_says_what_it_did_not_probe(
 ) -> None:
     service = tmp_path / "service"
     denied(service / "shop.tokens.db")
+    denied(service / "shop.audit.jsonl")
     found = findings(
         service / "shop.yaml",
         denied(service / "secrets.env"),
@@ -94,16 +107,50 @@ def test_without_a_database_file_closed_says_what_it_did_not_probe(
         home=tmp_path,
         cwd=tmp_path,
         get_password=_nothing,
+        change=_locked,
+        held=list,
     )
     code, text = _run(found)
     assert code == CLOSED
     assert "no database file was probed" in text
+    assert "no secrets file" not in text
+
+
+def test_a_policy_or_secrets_that_were_not_named_are_not_passed_over(
+    tmp_path: Path, denied: Callable[[Path], Path]
+) -> None:
+    service = tmp_path / "service"
+    denied(service / "shop.tokens.db")
+    denied(service / "shop.audit.jsonl")
+
+    def seen(config: Path | None, env_file: Path | None) -> tuple[int, str]:
+        return _run(
+            findings(
+                config,
+                env_file,
+                environ={},
+                home=tmp_path,
+                cwd=tmp_path,
+                get_password=_nothing,
+                change=_locked,
+                held=list,
+            )
+        )
+
+    code, text = seen(None, denied(service / "secrets.env"))
+    assert code == UNKNOWN  # the policy was never looked at
+    assert "the service's config was not named" in text
+    code, text = seen(service / "shop.yaml", None)
+    assert code == CLOSED  # the service may take its secrets from its environment
+    assert "no secrets file was probed" in text
 
 
 @pytest.mark.parametrize("named", [True, False])
 def test_missing_paths_or_none_give_unknown(tmp_path: Path, *, named: bool) -> None:
     paths = (tmp_path / "typo.yaml", tmp_path / "typo.env") if named else (None, None)
-    found = findings(*paths, environ={}, home=tmp_path, cwd=tmp_path, get_password=_nothing)
+    found = findings(
+        *paths, environ={}, home=tmp_path, cwd=tmp_path, get_password=_nothing, held=list
+    )
     code, text = _run(found)
     assert code == UNKNOWN
     assert "profile: unknown" in text
@@ -119,6 +166,7 @@ def test_every_reachable_secret_is_a_hole_with_a_fix(tmp_path: Path) -> None:
     (tmp_path / "shop.tokens.db").write_bytes(b"")
     secrets = tmp_path / "secrets.env"
     secrets.write_text("SHOP_DSN=x\n", encoding="utf-8")
+    (tmp_path / "shop.audit.jsonl").write_text("", encoding="utf-8")
     (tmp_path / ".mcp.json").write_text(
         json.dumps(
             {"mcpServers": {"shop": {"command": "incognito-sql", "env": {"SHOP_DSN": "x"}}}}
@@ -127,7 +175,13 @@ def test_every_reachable_secret_is_a_hole_with_a_fix(tmp_path: Path) -> None:
     )
     environ = {"SHOP_DSN": f"sqlite:///{db.as_posix()}", "INCOGNITO_SQL_KEY": "k"}
     found = findings(
-        config, secrets, environ=environ, home=tmp_path, cwd=tmp_path, get_password=_held
+        config,
+        secrets,
+        environ=environ,
+        home=tmp_path,
+        cwd=tmp_path,
+        get_password=_held,
+        held=lambda: ["sudo"],
     )
     code, text = _run(found)
     assert code == OPEN
@@ -140,11 +194,19 @@ def test_every_reachable_secret_is_a_hole_with_a_fix(tmp_path: Path) -> None:
         "OS keyring",
         "starts incognito-sql as this user, with its secrets in the file",
         "database file",
+        "audit log next to --config",
+        "write access to the config (--config)",
+        "write access to the token store",
+        "write access to the audit log",
+        "write access to the secrets file",
+        "write access to the folder of --config",
+        "write access to the folder of --env-file",
+        "administrator rights of this account (sudo)",
     ):
         fixes = [line for line in text.splitlines() if line.startswith("  fix: ")]
         assert any(hole in line for line in fixes), hole
     assert str(tmp_path) not in text  # client files are named by label, not by path
-    assert text.count("  fix: ") == sum(f.hole for f in found) == 7
+    assert text.count("  fix: ") == sum(f.hole for f in found) == 15
 
 
 def test_only_clients_that_start_the_server_are_flagged(tmp_path: Path) -> None:

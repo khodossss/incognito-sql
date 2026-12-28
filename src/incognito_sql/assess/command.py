@@ -8,6 +8,7 @@ from incognito_sql.assess.model import Source
 from incognito_sql.assess.report import as_json, as_text, broken
 from incognito_sql.assess.run import assess
 from incognito_sql.core.config import Declaration
+from incognito_sql.drivers import driver_problem
 
 EXIT_BROKEN = 1
 EXIT_FAILED = 2
@@ -41,7 +42,9 @@ def run_assess(args: argparse.Namespace, decl: Declaration, dsn: str, key: bytes
             Source(args.config, decl, dsn, key), count=args.targets, capacity=args.capacity
         )
     except Exception as exc:  # noqa: BLE001 -- any failure: never its message
-        sys.stderr.write(f"incognito-sql: assess failed: {type(exc).__name__}\n")
+        sys.stderr.write(
+            f"incognito-sql: assess failed: {driver_problem(exc) or type(exc).__name__}\n"
+        )
         return EXIT_FAILED
     sys.stdout.write((as_json(result) if args.json else as_text(result)) + "\n")
     return EXIT_BROKEN if args.fail_on == "breaks" and broken(result) else 0

@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import NoSuchModuleError
 
 from incognito_sql.core.deadline import duckdb_deadline, sqlite_deadline
 
@@ -40,6 +41,15 @@ _MYSQL_MODE = (
     "SET SESSION sql_mode = TRIM(BOTH ',' FROM "
     "REPLACE(CONCAT(',', @@SESSION.sql_mode, ','), ',NO_BACKSLASH_ESCAPES,', ','))"
 )
+
+
+class DriverError(Exception):
+    """The dialect's driver did not load; the message repeats nothing of the DSN."""
+
+    def __init__(self, dialect: str, scheme: str, cause: str) -> None:
+        """Hold the dialect, the scheme the DSN asked for (never shown) and the error's type."""
+        super().__init__(f"the {dialect} driver did not load ({cause})")
+        self.dialect, self.scheme, self.cause = dialect, scheme, cause
 
 
 def _authorizer(
@@ -124,7 +134,10 @@ def make_engine(
     read-only session, so there it is the only guard.
     """
     url, connect_args = engine_args(dsn, dialect, statement_timeout_ms)
-    engine = create_engine(url, connect_args=connect_args)
+    try:
+        engine = create_engine(url, connect_args=connect_args)
+    except (ImportError, NoSuchModuleError) as exc:
+        raise DriverError(dialect, make_url(url).drivername, type(exc).__name__) from None
     if dialect == "sqlite":
         event.listen(engine, "connect", _lock_sqlite)
     if dialect in _DEADLINES:  # no statement timeout of their own

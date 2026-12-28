@@ -3,9 +3,23 @@ name: mutation
 # Mutation testing of the protective modules ([tool.mutmut] in pyproject.toml): every
 # mutant is a small break of the protection; a survivor is a break the tests would miss.
 # Linux only (mutmut forks). Started by hand when the protection logic changes; not part
-# of the PR gate.
+# of the PR gate. Split into parts, as one job may last six hours at most; `verdict` joins
+# them and fails when any mutant was left undecided.
 on:
   workflow_dispatch:
+    inputs:
+      parts:
+        description: "JSON list of parts; each is mutant name patterns separated by spaces"
+        default: >-
+          ["incognito_sql.core.sql.a* incognito_sql.core.sql.c*",
+          "incognito_sql.core.sql.b*",
+          "incognito_sql.core.sql.[d-g]*",
+          "incognito_sql.core.sql.[h-o]* incognito_sql.core.sql.[u-z]*",
+          "incognito_sql.core.sql.p*",
+          "incognito_sql.core.sql.[q-r]*",
+          "incognito_sql.core.sql.[s-t]*",
+          "incognito_sql.core.output.* incognito_sql.core.tokens.*",
+          "incognito_sql.core.[abdp]* incognito_sql.core.config.* incognito_sql.web.*"]
 
 permissions:
   contents: read
@@ -21,26 +35,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mutation:
+  part:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        names: ${{ fromJSON(inputs.parts) }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --all-extras
-      - name: Mutants of the protective modules
-        run: uv run --with mutmut==3.8.1 mutmut run --max-children 4
-      - name: Survivors and the kill rate
-        if: always()
+      - name: Mutants of this part (stopped before the job's limit, so its results are kept)
+        env:
+          NAMES: ${{ matrix.names }}
         run: |
-          uv run --with mutmut==3.8.1 mutmut results > mutation-results.txt || true
-          cat mutation-results.txt
-          survivors=$(grep -c ': survived$' mutation-results.txt || true)
-          echo "survivors: $survivors (allowed $MAX_SURVIVORS)"
-          test "$survivors" -le "$MAX_SURVIVORS"
+          set -f  # the patterns are for mutmut, not for file names
+          timeout --signal=INT --kill-after=2m 330m \
+            uv run --with mutmut==3.8.1 mutmut run --max-children 4 $NAMES
+      - name: Status of every mutant
+        if: always()
+        run: uv run --with mutmut==3.8.1 mutmut results --all True > "part-$INDEX.txt"
+        env:
+          INDEX: ${{ strategy.job-index }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-part-${{ strategy.job-index }}
+          path: part-*.txt
+          overwrite: true  # a part that is run again replaces its first result
+
+  verdict:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mutation-part-*
+          path: parts
+          merge-multiple: true
+      - name: Survivors, and whether every mutant was decided
+        run: |
+          set -o pipefail
+          uv run python -m bench.mutants --allowed "$MAX_SURVIVORS" parts/*.txt \
+            | tee mutation-results.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: mutation-results
           path: mutation-results.txt
           if-no-files-found: ignore
+          overwrite: true

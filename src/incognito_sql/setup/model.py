@@ -54,6 +54,7 @@ class Question:
     default: str | None = None
     hint: str = ""
     valid: Callable[[str], bool] | None = None  # an answer it refuses is asked again
+    chosen: Callable[[Answers], str | None] | None = None  # by an earlier setup: kept on Enter
 
     def choices(self, answers: Answers) -> Sequence[str]:
         """Return the options given the answers so far."""

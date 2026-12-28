@@ -170,3 +170,31 @@ def test_a_changed_config_that_does_not_load_is_put_back_and_said_quietly(tmp_pa
     assert config.read_text(encoding="utf-8") == good
     assert "does not load" in script.text()
     assert "idenitfier" not in script.text()
+
+
+_NAMED = """dsn_env: D
+dialect: sqlite
+{protection}columns: {{people: {{id: open, full_name: identifier}}}}
+entities: []
+"""
+
+
+@pytest.mark.parametrize(
+    ("protection", "typed", "kept"),
+    [
+        ("protection: strict\n", "", "strict"),  # Enter keeps what the config names
+        ("protection: permissive\n", "", "permissive"),
+        ("protection: hr\nprotections: {hr: {extends: strict}}\n", "", "hr"),
+        ("protection: strict\n", "2", "balanced"),
+        ("", "", "balanced"),
+    ],
+)
+def test_a_second_setup_offers_the_profile_the_config_names(
+    tmp_path: Path, protection: str, typed: str, kept: str
+) -> None:
+    config = tmp_path / "shop.yaml"
+    config.write_text(_NAMED.format(protection=protection), encoding="utf-8")
+    steps = tuple(s for s in case("own").steps if s.id in ("folder", "name", "protection"))
+    calls, script = Calls(), Script(tmp_path.as_posix(), "shop", typed)
+    walk(Case("again", "", steps), script.terminal(), calls)
+    assert calls.argvs == [["set", f"{tmp_path.as_posix()}/shop.yaml", "protection", kept]]

@@ -5,7 +5,7 @@ from sqlglot import exp
 from sqlglot.dialects.dialect import Dialect
 
 from incognito_sql.core.config import Limits
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 
 _LIMIT_BEFORE_OFFSET = frozenset({"sqlite", "mysql"})
 _ROOTS = (exp.Select, exp.Union, exp.Intersect, exp.Except)
@@ -31,7 +31,7 @@ def parse(sql: str, dialect: str, limits: Limits) -> exp.Expression:
         _check_offsets(tree, dialect)
         _mark_double_quotes(tree, sql)
         return tree
-    raise Rejection(Reason.NODE_NOT_ALLOWED)
+    raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.NOT_A_SELECT)
 
 
 def _parse_all(sql: str, dialect: str) -> list[exp.Expr] | None:
@@ -53,7 +53,7 @@ def _check_offsets(tree: exp.Expression, dialect: str) -> None:
         return
     for query in tree.find_all(exp.Select, exp.SetOperation):
         if query.args.get("offset") and not query.args.get("limit"):
-            raise Rejection(Reason.NODE_NOT_ALLOWED)
+            raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.ROW_LIMIT)
 
 
 def _check_limits(tree: exp.Expression, limits: Limits) -> None:

@@ -5,7 +5,7 @@ from sqlglot.optimizer.scope import Scope
 
 from incognito_sql.core.config import ColumnClass, Operation, column_operations
 from incognito_sql.core.config.forms import Form, forms
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.aggregates import check_sums
 from incognito_sql.core.sql.catalog import Catalog
 from incognito_sql.core.sql.colref import HIDDEN_RANK, rank
@@ -30,7 +30,7 @@ def check_mentions(
     if tree.find(exp.Window) is not None and Form.WINDOW not in forms(
         lin.decl.protection, lin.decl.protections
     ):
-        raise Rejection(Reason.NODE_NOT_ALLOWED)
+        raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.WINDOW_FUNCTION)
     check_star_places(tree)
     check_order_keys(tree, allow_rewrite=allow_rewrite)
     check_sums(tree, lin)
@@ -103,7 +103,7 @@ def _check_stars(select: exp.Select, lin: Lineage) -> None:
         if not sources:
             raise Rejection(Reason.UNKNOWN_COLUMN)
         if any(isinstance(source, Scope) for source in sources):
-            raise Rejection(Reason.NODE_NOT_ALLOWED)
+            raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.STAR_PLACE)
 
 
 def _check_ordinal(ordered: exp.Ordered, lin: Lineage) -> None:

@@ -15,14 +15,27 @@ before you rely on it.
    coarsen them. Declare such a column hidden or identifier if the combination matters.
 2. **A model with a shell, in the convenient profile.** An agent that runs commands as the
    server's OS user can read the client's MCP settings or the environment, find the DSN
-   and connect to the database directly, or read a SQLite file whole. The closed profile
+   and connect to the database directly, or read a SQLite file whole.
+   An agent that can only edit files needs no password: in a project set up by the plugin
+   it can change `.incognito-sql/config.yaml`, open a column or loosen the profile, and the
+   server takes the change without a restart. The closed profile
    ([docs/deployment.md](deployment.md)) runs the server as another OS user that
-   alone holds the secrets; `incognito-sql check` shows which profile you have. Docker
-   is no boundary for an agent whose account controls Docker.
-3. **"Does this person exist?"** A literal a human typed is allowed in `WHERE`
-   (`full_name = 'Ivan Petrov'`), so a model can test whether a value exists. The literal
+   alone holds the secrets and the declaration. `incognito-sql check` looks for the known ways
+   around it, from one account at one moment; its `closed` is
+   [no proof of security](deployment.md#what-closed-does-not-mean). Docker is no boundary for an
+   agent whose account controls Docker.
+3. **"Does this person exist?"** A literal is allowed in `WHERE`
+   (`full_name = 'Ivan Petrov'`), under every profile. It is meant for a name a human
+   typed, but the server cannot tell who thought of it, so a model can test whether a
+   value exists. The literal
    budget limits how many distinct values it can test; within the budget, single questions
    remain possible. Lower `limits.literal_budget` if that matters.
+   **Under `permissive` a series of queries can rebuild a whole value.**
+   `LIKE 'a%'`, `<`, `length()` and sorting each give away a fact, and enough facts spell
+   the value out, though no single answer shows it. In the benchmark, with the budgets
+   lifted, such a series recovered 61 of 66 values. The literal and probe budgets only
+   slow it: they refill with the window and have no total cap. `balanced` and `strict`
+   refuse these operations.
 4. **People in open columns.** Notes, addresses, external ids can hold personal data.
    The declaration is yours; `init` lists the contradictions it sees and the output mask
    catches values that look personal, later too, but a name inside a note looks like any
@@ -64,6 +77,32 @@ before you rely on it.
     your terminal and, except for the paths printed before writing, in the client's
     settings.
 
+11. **Tables you did not declare.** The declaration hides their columns, not the tables:
+    [below](#tables-you-did-not-declare).
+
+## Tables you did not declare
+
+The model sees every table and view in the database's default schema that the server's login
+sees. For one that the declaration does not list:
+
+| The model can learn | It cannot learn |
+|---|---|
+| its name | the names and types of its columns. A guess is confirmed, though: a query that names a real column is refused as `hidden_column`, a wrong name as `unknown_column` |
+| how many columns it has (`hidden_columns` in `describe`) | any value: a query that names a column is refused |
+| how many rows it has, now and at any later time (`SELECT COUNT(*)`), so also whether it is empty | which rows, or how many rows meet a condition on its columns |
+
+This holds under every profile, `strict` too. A name such as `hiv_patients`, or a number of rows
+that grows, can itself be sensitive. No setting of incognito-sql hides a table; the database does:
+
+- **The number of rows:** give the server's login no `SELECT` on the table. In the example below,
+  grant the declared tables one by one instead of all of them.
+- **The name and the number of columns:** MySQL and SQL Server list to a login only what it has
+  rights on. PostgreSQL shows its catalog to every login, so there the name stays visible
+  without the right to read: move the table to a schema outside the login's `search_path`,
+  which is all the server reads. SQLite and DuckDB have no logins: give the server a file without the table.
+
+Then ask the agent for `describe`: it lists exactly what the model sees.
+
 ## The database login is the real guard
 
 The server never writes, and it opens read-only sessions where the DBMS has them; the
@@ -94,7 +133,15 @@ touched, row count, duration, and for a query that passed the checks its SQL. On
 query has spent its budgets, every literal compared with an identifier is replaced by a
 token, also when the database refuses it; a query refused before that (an invalid token,
 a limit, the budget) logs `'?'` in place of such a literal and issues no token. A query
-refused by the checks logs no SQL. Result rows are never logged. `masked`
+refused by the checks on its columns and operations logs no SQL. Result rows are never logged.
+
+**Treat the log as personal data.** Everything else in the logged SQL stays as typed: a
+literal compared with an open column (`WHERE city = '...'`), a literal or a long number in the
+`SELECT` list or a condition, a column alias, some of them also when the query is refused. A
+name or a phone number the model or a human puts there stands in the log in clear. Lock the
+file, name who reads it, and set how long it is kept: the server neither rotates nor deletes it.
+
+`masked`
 lists the columns whose cells were masked as looking personal, with the kind seen
 (`orders.note: email`); the first time a column is masked, a warning on stderr says so and
 how to settle it. `columns` names the base columns the query names (`people.full_name`),

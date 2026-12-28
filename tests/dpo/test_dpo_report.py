@@ -1,9 +1,11 @@
 """`report` over a real audit log of an invented database: counts by column, never a value."""
 
+import argparse
 import base64
 import json
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,7 @@ import pytest
 
 from incognito_sql.cli import main
 from incognito_sql.core.config import load_declaration
+from incognito_sql.dpo.command import run_report
 from incognito_sql.wiring import audit_path, open_gateway
 
 KEY = bytes(range(32))
@@ -18,6 +21,7 @@ PEOPLE = [(1, "Avel Quorin", "zqnote one"), (2, "Brisa Tolland", "zqnote two")] 
 SCHEMA_NAMES = ("people.full_name", "people.notes", "people.id", "people")
 CONFIG = """dsn_env: REPORT_DSN
 dialect: sqlite
+protection: permissive
 columns:
   people: {id: open, full_name: identifier}
 entities:
@@ -124,13 +128,42 @@ def test_an_assess_report_is_merged_by_column(
     assert rows["people.id"]["measured"] == "-"
 
 
+def _rewrite_log(config: Path, *moments: str) -> None:
+    lines = [json.dumps({"ts": ts, "outcome": "ok", "columns": []}) + "\n" for ts in moments]
+    audit_path(config).write_text("".join(lines), encoding="utf-8")
+
+
 def test_the_period_is_the_last_30_days_by_default(
     config: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    now = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
+    _rewrite_log(
+        config,
+        "2026-10-08T11:59:59+00:00",  # a second before the period
+        "2026-10-08T12:00:00+00:00",  # its first moment
+        "2026-10-08T12:00:00",  # the same without a zone: read as UTC
+        "2026-10-08T13:59:59+02:00",  # a second before it, in another zone
+        "2026-11-07T11:00:00+00:00",
+    )
+    args = argparse.Namespace(config=config, assess=None, since=None, json=False)
+    assert run_report(args, now=now) == 0
+    text = capsys.readouterr().out
+    assert "# Columns, since 2026-10-08 (the last 30 days)" in text
+    assert "- queries: 3\n" in text
+
+
+def test_the_command_counts_the_period_from_today(
+    config: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    now = datetime.now(UTC)  # a day's margin on both sides: no race with the command's clock
+    _rewrite_log(config, *((now - timedelta(days=days)).isoformat() for days in (31, 29, 0)))
     assert main(["report", "--config", str(config)]) == 0
     text = capsys.readouterr().out
     assert "(the last 30 days)" in text
-    assert "- queries: 5" in text  # the older line is outside the period
+    assert "- queries: 2\n" in text
+
+
+def test_a_bad_date_is_refused(config: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["report", "--config", str(config), "--since", "not-a-date"]) == 2
     assert "report:" in capsys.readouterr().err
 

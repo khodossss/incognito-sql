@@ -19,8 +19,8 @@ from incognito_sql.core.errors import Reason
 from incognito_sql.mcp.server import build_server
 
 CASES = load_cases()
-# The two output modes under strict, and the default profile, permissive, in web mode.
-RUNS = {**{mode: mode for mode in MODES}, "permissive": "web"}
+# The two output modes under strict; the default profile, balanced, and the widest in web mode.
+RUNS = {**{mode: mode for mode in MODES}, "balanced": "web", "permissive": "web"}
 PARAMS = [
     pytest.param(case, name, id=f"{name}-{case.id}")
     for case in CASES

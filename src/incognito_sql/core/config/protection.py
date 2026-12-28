@@ -68,7 +68,7 @@ PRESETS: dict[str, frozenset[Operation]] = {
         Operation.NE,
     },
 }
-DEFAULT = "permissive"
+DEFAULT = "balanced"
 _GROWING = "permissive"
 
 

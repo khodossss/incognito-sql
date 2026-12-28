@@ -20,17 +20,21 @@ CHECKS: list[tuple[Domain, str, object]] = [
     (NAIVE, "9999-12-31 23:59:59", "9999-12-31 23:59:59"),
     (NAIVE, "0001-01-01 00:00:00", "0001-01-01 00:00:00"),  # the first moment itself
     (NAIVE, "9999-12-31 23:59:59.5", None),  # may round past the last moment
-    (NAIVE, "2020-01-01 24:00:00", None),
+    (NAIVE, "2020-01-01 24:00:00", None),  # Python 3.14 reads it as the next midnight
+    (NAIVE, "2020-12-31T24:00:00.000", None),
+    (NAIVE, "2020-01-01 23:59:60", None),
     (NAIVE, "2020-01-01 00:00:00+00:00", None),
     (NAIVE, "2020-01-01", None),
     (AWARE, "2020-01-01 00:00:00+14:00", "2020-01-01 00:00:00+14:00"),
     (AWARE, "2020-01-01 00:00:00", None),
+    (AWARE, "2020-01-01 24:00:00+00:00", None),
     (AWARE, "2020-01-01 00:00:00+15:00", None),
     (AWARE, "0001-01-01 00:00:00+05:00", None),  # before year 1 in UTC
     (AWARE, "9999-12-31 20:00:00-05:00", None),  # after year 9999 in UTC
     (LEGACY, "2020-01-01 12:00:00.123000", "2020-01-01T12:00:00.123"),
     (LEGACY, "2020-01-01 12:00:00.123456", None),
     (LEGACY, "1700-01-01 00:00:00", None),
+    (LEGACY, "2020-01-01 24:00:00", None),
     (LEGACY, "1753-01-01 00:00:00.000", "1753-01-01T00:00:00.000"),
     (Uuids(), UUID.upper(), UUID),
     (Uuids(), UUID.replace("-", ""), None),

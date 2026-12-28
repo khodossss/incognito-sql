@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from incognito_sql.core.errors import Reason
-from incognito_sql.mcp.refusals import GUIDE, Retry, explained
+from incognito_sql.mcp.refusals import CAUSES, GUIDE, Retry, explained
 
 DOCS = Path(__file__).parents[2] / "docs" / "configuration.md"
 
@@ -43,7 +43,7 @@ def test_answers_and_unknown_errors_stay_as_they_are() -> None:
 
 def test_the_docs_list_every_reason_as_the_code_does() -> None:
     section = DOCS.read_text("utf-8").split("## Refusal codes", 1)[1]
-    text = section.split("\n## ", 1)[0]
+    text = section.split("\n## ", 1)[0].split("| Cause |", 1)[0]
     rows = re.findall(r"^\| `([a-z_]+)` \| `([a-z_]+)` \| (.+) \|$", text, re.MULTILINE)
     assert {r: (t, h) for r, t, h in rows} == {
         reason: (retry.value, hint) for reason, (retry, hint) in GUIDE.items()
@@ -54,3 +54,9 @@ def test_the_ambiguous_hint_names_an_alias_that_repeats_a_column() -> None:
     # `MIN(v.department) AS department` is refused as ambiguous: the hint must say why.
     hint = GUIDE[Reason.AMBIGUOUS_COLUMN.value][1]
     assert "alias repeats" in hint
+
+
+def test_the_docs_list_every_cause_as_the_code_does() -> None:
+    section = DOCS.read_text("utf-8").split("| Cause | Reason | Hint |", 1)[1]
+    rows = re.findall(r"^\| `([a-z_]+)` \| `[a-z_]+` \| (.+) \|$", section, re.MULTILINE)
+    assert {c: h.replace("`\\|\\|`", "||") for c, h in rows} == CAUSES

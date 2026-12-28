@@ -9,6 +9,7 @@ from typing import TextIO
 import keyring
 from sqlalchemy.engine import make_url
 
+from incognito_sql.check.account import account_finding, powers
 from incognito_sql.check.clients import client_findings, client_settings
 from incognito_sql.check.probes import (
     Access,
@@ -18,6 +19,7 @@ from incognito_sql.check.probes import (
     file_findings,
     keyring_finding,
 )
+from incognito_sql.check.rights import Change, Kind, change_findings, changeable
 from incognito_sql.connect.clients import valid_variable
 from incognito_sql.core.config import load_declaration
 from incognito_sql.core.config.report import protection_lines
@@ -46,6 +48,8 @@ def findings(  # noqa: PLR0913
     home: Path,
     cwd: Path,
     get_password: Callable[[str, str], str | None],
+    change: Callable[[Path, Kind], Change] = changeable,
+    held: Callable[[], list[str]] = powers,
 ) -> list[Finding]:
     """Collect the probes; what the config names is probed only if this user can read it."""
     dsn_env = dialect = None
@@ -63,16 +67,18 @@ def findings(  # noqa: PLR0913
         database = _visible_database(environ.get(dsn_env) if dsn_env else None, dialect)
     found = [
         *file_findings(config, env_file, database),
+        *change_findings(config, env_file, change),
+        account_finding(held),
         *environment_findings(environ, dsn_env),
         keyring_finding(get_password),
         *client_findings(client_settings(home, cwd, environ)),
     ]
-    if config is None and env_file is None:
+    if config is None:  # nothing was learnt of the policy
         found.append(
             Finding(
-                "the service's files were not named",
+                "the service's config was not named",
                 hole=False,
-                fix="pass the service's --config and --env-file",
+                fix="pass the service's --config, and its --env-file",
                 unknown=True,
             )
         )
@@ -89,7 +95,8 @@ def report(found: list[Finding], out: TextIO | None = None) -> int:
     unknown = [f for f in found if f.unknown]
     if holes:
         out.write(
-            "\nprofile: convenient - an agent running as this user can go around the server\n"
+            "\nprofile: convenient - an agent running as this user can go around the server "
+            "or change its policy\n"
         )
         out.writelines(f"  fix: {item.what}: {item.fix}\n" for item in holes)
         return OPEN
@@ -97,11 +104,18 @@ def report(found: list[Finding], out: TextIO | None = None) -> int:
         out.write("\nprofile: unknown - some probes could not run\n")
         out.writelines(f"  fix: {item.what}: {item.fix}\n" for item in unknown)
         return UNKNOWN
+    if not any(f.what.startswith("secrets file") for f in found):
+        out.write("\nnote: no secrets file was probed; pass --env-file if the service has one\n")
     if not any(f.what.startswith("database file") for f in found):
         out.write(
             "\nnote: no database file was probed; pass --database if it is SQLite or DuckDB\n"
         )
-    out.write("\nprofile: closed - this user cannot reach what was probed\n")
+    out.write(
+        "\nprofile: closed - every probe of this account was refused, as of now\n"
+        "This is not a proof that the installation is secure. Not probed: who can replace the "
+        "program,\nsudo rules, the database login's rights, personal data in open columns, the "
+        "browser the cards\nare opened in. For those, go through docs/closed-checklist.md\n"
+    )
     return CLOSED
 
 

@@ -70,13 +70,20 @@ def test_star_counts_hidden_columns(gateway: Gateway) -> None:
         ("SELECT secret_note FROM people", Reason.HIDDEN_COLUMN),
         ("SELECT bio FROM people", Reason.HIDDEN_COLUMN),
         ("SELECT upper(full_name) FROM people", Reason.PII_OPERATION),
-        ("DELETE FROM people", Reason.NODE_NOT_ALLOWED),
         ("SELECT nope FROM people", Reason.UNKNOWN_COLUMN),
         ("SELECT (", Reason.PARSE_ERROR),
     ],
 )
 def test_rejection_shape(gateway: Gateway, sql: str, reason: Reason) -> None:
     assert gateway.query(sql, CONN) == {"error": reason.value, "sqlstate": None}
+
+
+def test_a_refusal_of_the_form_names_its_cause(gateway: Gateway) -> None:
+    assert gateway.query("DELETE FROM people", CONN) == {
+        "error": "node_not_allowed",
+        "sqlstate": None,
+        "cause": "not_a_select",
+    }
 
 
 def test_db_error_carries_sqlstate_and_detail(

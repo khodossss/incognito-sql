@@ -2,7 +2,7 @@
 
 from sqlglot import exp
 
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.allowlist_table import ALLOWED_ARGS, ALLOWED_VALUES, FALSE_MEANINGFUL
 from incognito_sql.core.sql.order_keys import is_tiebreak
 
@@ -42,15 +42,26 @@ def check_nodes(tree: exp.Expression, *, allow_placeholders: bool = False) -> No
             continue
         allowed = ALLOWED_ARGS.get(type(node))
         if allowed is None or not _shape_ok(node, allow_placeholders=allow_placeholders):
-            raise Rejection(Reason.NODE_NOT_ALLOWED)
+            raise Rejection(Reason.NODE_NOT_ALLOWED, cause=_cause(node))
         for name, value in node.args.items():
             if _is_empty(type(node), name, value):
                 continue
             if name not in allowed:
-                raise Rejection(Reason.NODE_NOT_ALLOWED)
+                raise Rejection(Reason.NODE_NOT_ALLOWED, cause=_cause(node))
             values = ALLOWED_VALUES.get((type(node), name))
             if values is not None and str(value).upper() not in values:
-                raise Rejection(Reason.NODE_NOT_ALLOWED)
+                raise Rejection(Reason.NODE_NOT_ALLOWED, cause=_cause(node))
+
+
+def _cause(node: exp.Expr) -> Cause:
+    # Names the refused construct by its node type only.
+    if isinstance(node, (exp.Limit, exp.Offset, exp.Fetch)):
+        return Cause.ROW_LIMIT
+    if isinstance(node, (exp.Window, exp.WindowSpec)) or isinstance(node.parent, exp.Window):
+        return Cause.WINDOW_FUNCTION
+    # sqlglot counts COLLATE among the functions; the query writes it as an operator.
+    function = isinstance(node, exp.Func) and not isinstance(node, exp.Collate)
+    return Cause.UNSUPPORTED_FUNCTION if function else Cause.UNSUPPORTED_SYNTAX
 
 
 def _shape_ok(node: exp.Expr, *, allow_placeholders: bool) -> bool:

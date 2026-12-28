@@ -30,13 +30,15 @@ class Verdict:
     ``reads``: (table, column, class) of every base column the query reads, as far as
     the checks got. ``outputs``: per output column of the rewritten query (a ``*``
     expanded), ``pseudonym`` or ``value``; empty for a refusal. ``tokens``: the query
-    holds tokens, so an answer holds only if they are live.
+    holds tokens, so an answer holds only if they are live. ``cause``: which construct a
+    refusal of the query's form is about.
     """
 
     error: str | None
     reads: tuple[tuple[str, str, str], ...]
     outputs: tuple[str, ...] = ()
     tokens: bool = False
+    cause: str | None = None
 
 
 def verdict(sql: str, decl: Declaration, catalog: Catalog) -> Verdict:
@@ -55,7 +57,7 @@ def verdict(sql: str, decl: Declaration, catalog: Catalog) -> Verdict:
         prepared = _rewrite(qualified, policy, catalog, decl)
     except Rejection as exc:
         reads = _reads(qualified, catalog, decl) if qualified is not None else ()
-        return Verdict(exc.reason.value, reads)
+        return Verdict(exc.reason.value, reads, cause=exc.cause.value if exc.cause else None)
     outputs = tuple(
         PSEUDONYM if cls is ColumnClass.IDENTIFIER else VALUE for cls in prepared.output_classes
     )

@@ -106,6 +106,8 @@ class Gateway:
         except Rejection as exc:
             outcome, reason = "rejected", exc.reason
             answer = {"error": exc.reason.value, "sqlstate": exc.sqlstate}
+            if exc.cause is not None:
+                answer["cause"] = exc.cause.value
             if exc.detail is not None:
                 answer["detail"] = exc.detail
         except Exception as exc:  # noqa: BLE001 -- a bug must not reach the model

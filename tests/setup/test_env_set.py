@@ -77,10 +77,10 @@ def test_set_leaves_a_file_that_would_not_load(
     assert run_demo(tmp_path) == 0
     config = tmp_path / "shop.yaml"
     before = config.read_text("utf-8")
-    assert main(["set", str(config), "protection", "balanced"]) == 0
-    assert load_declaration(config).protection == "balanced"
+    assert main(["set", str(config), "protection", "strict"]) == 0
+    assert load_declaration(config).protection == "strict"
     assert main(["set", str(config), "protection", "Zq7nosuchprofile"]) == 1
-    assert load_declaration(config).protection == "balanced"
+    assert load_declaration(config).protection == "strict"
     assert main(["set", str(config), "web_port", "1\nprotection: permissive"]) == 1
     assert "Zq7" not in capsys.readouterr().err
     assert config.read_text("utf-8") != before

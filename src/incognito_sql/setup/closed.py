@@ -5,6 +5,7 @@ run: they differ by OS and are in docs/deployment.md.
 """
 
 from incognito_sql.connect.clients import TOKEN_ENV
+from incognito_sql.core.config.protection import DEFAULT
 from incognito_sql.core.tokens.crypto import ENV_KEY
 from incognito_sql.setup.common import CLIENT, DIALECT, RESTART, VARIABLE, connect
 from incognito_sql.setup.model import FILE_DIALECTS, Case, Kind, Question, Step, Who
@@ -118,7 +119,9 @@ CLOSED = Case(
             Who.AGENT,
             "The administrator copies the scaffold where the agent can read it (it holds "
             "names only). For each column propose a class and the tables whose rows are "
-            "people; the human confirms or changes each; the administrator copies it back.",
+            "people; the human confirms or changes each. Ask, too, for the protection "
+            f"profile, the line `protection:`: {DEFAULT} as written, or strict for health, "
+            "finance or strict audit. The administrator reads the file and copies it back.",
             ask=Question(
                 "columns",
                 "Class of each column?",
@@ -158,7 +161,8 @@ CLOSED = Case(
         Step(
             "check",
             Who.AGENT,
-            "Run as the agent's own account: every probe must be refused.",
+            "Run as the agent's own account: every probe must be refused. It is no proof of "
+            "security: what it does not probe is in docs/closed-checklist.md, for the human.",
             run=("check", "--config", "{folder}/{name}.yaml", "--env-file", _SECRETS),
             done="profile: closed",
         ),

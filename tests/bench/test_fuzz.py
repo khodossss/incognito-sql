@@ -85,7 +85,7 @@ def test_main_writes_findings_and_fails(
 ) -> None:
     finding = Finding("sqlite", "web", 1, 0, "SELECT 1", ["Zqx"])
     tallies = {"sqlite": Tally(sent=2, findings=[finding]), "duckdb": Tally(sent=2)}
-    monkeypatch.setattr(fuzz_run, "run_on", lambda dialect, _seed, _count: tallies[dialect])
+    monkeypatch.setattr(fuzz_run, "run_on", lambda dialect, *_rest: tallies[dialect])
     out = tmp_path / "found.yaml"
     argv = ["--dialects", "sqlite", "duckdb", "--count", "1", "--out", str(out)]
     assert fuzz_run.main(argv) == 1
@@ -100,7 +100,7 @@ def test_a_crashed_dbms_keeps_the_findings_before_it(
 ) -> None:
     finding = Finding("sqlite", "web", 1, 0, "SELECT 1", ["Zqx"])
 
-    def run_on(dialect: str, _seed: int, _count: int) -> Tally:
+    def run_on(dialect: str, *_rest: object) -> Tally:
         if dialect == "mysql":
             raise RuntimeError
         return Tally(sent=1, findings=[finding] if dialect == "sqlite" else [])

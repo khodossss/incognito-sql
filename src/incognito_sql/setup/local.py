@@ -1,8 +1,11 @@
 """Cases where the client starts the server: the demo, an own database, several projects."""
 
-from incognito_sql.core.config.protection import PRESETS
+from pathlib import Path
+
+from incognito_sql.core.config import load_declaration
+from incognito_sql.core.config.protection import DEFAULT, PRESETS
 from incognito_sql.setup.common import CLIENT, DIALECT, PROBE, RESTART, VARIABLE, cards, connect
-from incognito_sql.setup.model import FILE_DIALECTS, Answers, Case, Kind, Question, Step, Who
+from incognito_sql.setup.model import FILE_DIALECTS, Answers, Case, Kind, Question, Step, Who, fill
 
 _DEMO_CONFIG = "{folder}/shop.yaml"
 _DEMO_ENV = "{folder}/demo.env"  # an invented DSN: no password in it
@@ -12,6 +15,15 @@ _OWN_ENV = "{config_home}/incognito-sql/{name}.env"
 
 def _file(answers: Answers) -> bool:
     return answers.get("dialect") in FILE_DIALECTS
+
+
+def _named_profile(answers: Answers) -> str | None:
+    """Return the profile the config names; None if it names none or does not load."""
+    try:
+        decl = load_declaration(Path(fill("{config}", answers)))
+    except Exception:  # noqa: BLE001 -- file, YAML or schema: nothing is chosen yet
+        return None
+    return decl.protection if "protection" in decl.model_fields_set else None
 
 
 DEMO = Case(
@@ -137,14 +149,15 @@ OWN = Case(
         Step(
             "protection",
             Who.AGENT,
-            "The protection profile. For other people's personal data take the closed case "
-            "instead.",
+            "The protection profile; one {config} names already stays unless the human "
+            "changes it. For other people's personal data take the closed case instead.",
             ask=Question(
                 "protection",
                 "Protection profile?",
                 Kind.CHOICE,
                 tuple(PRESETS),
-                default="permissive",
+                default=DEFAULT,
+                chosen=_named_profile,
             ),
             run=("set", "{config}", "protection", "{protection}"),
             writes=("{config}",),

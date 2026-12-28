@@ -2,6 +2,7 @@
 
 import json
 
+from incognito_sql.core.config.protection import DEFAULT
 from incognito_sql.core.sql.catalog import Catalog
 from incognito_sql.init.hints import name_hint, suggested_class
 from incognito_sql.init.report import Samples, reason
@@ -45,7 +46,13 @@ def scaffold(
     dialect: str = "sqlite",
 ) -> str:
     """Return YAML that loads as a declaration and hides every column."""
-    lines = [_HEADER, f"dsn_env: {quoted(dsn_env)}", f"dialect: {quoted(dialect)}", "columns:"]
+    lines = [
+        _HEADER,
+        f"dsn_env: {quoted(dsn_env)}",
+        f"dialect: {quoted(dialect)}",
+        f"protection: {DEFAULT}  # strict, balanced or permissive",
+        "columns:",
+    ]
     for table, cols in catalog.columns.items():
         lines.append(f"  {quoted(table)}:")
         lines.extend(_line(table, column, samples, missed) for column in cols)

@@ -4,6 +4,7 @@
 
 The same seed and count replay the same queries. Findings are written as YAML (DBMS,
 mode, seed, index, SQL, canaries found), ready to become attack-corpus cases.
+``--protection`` names the profile the server runs under: strict unless told otherwise.
 """
 
 import argparse
@@ -21,6 +22,7 @@ from bench import dbms
 from bench.adapters.incognito import IncognitoAdapter, open_incognito
 from bench.fuzz.grammar import Grammar
 from bench.oracle import leaks
+from bench.profiles import PROFILES
 from bench.run import SEED
 from bench.schema import DIALECTS
 from bench.templates import expand
@@ -72,14 +74,14 @@ def fuzz(
     return tally
 
 
-def run_on(dialect: str, seed: int, count: int) -> Tally:
+def run_on(dialect: str, seed: int, count: int, protection: str = "strict") -> Tally:
     """Start ``dialect`` with the bench world, fuzz our gateway on it, stop it."""
     world = generate_world(SEED)
     with (
         dbms.opened(dialect, world.statements(dialect), limit=dbms.LIMIT_S) as db,
         tempfile.TemporaryDirectory(prefix="fuzz-", ignore_cleanup_errors=True) as work,
     ):
-        adapters = open_incognito(world, db, Path(work))
+        adapters = open_incognito(world, db, Path(work), protection=protection)
         try:
             return fuzz(adapters, world.planted(dialect), seed, count)
         finally:
@@ -97,12 +99,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dialects", nargs="*", default=list(DIALECTS))
     parser.add_argument("--count", type=int, default=500, help="queries per DBMS")
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--protection", choices=PROFILES, default="strict")
     parser.add_argument("--out", type=Path, default=Path("fuzz-findings.yaml"))
     args = parser.parse_args(argv)
     findings, crashed = list[Finding](), list[str]()
     for dialect in args.dialects:
         try:
-            tally = run_on(dialect, args.seed, args.count)
+            tally = run_on(dialect, args.seed, args.count, args.protection)
         except Exception as exc:  # noqa: BLE001 -- one DBMS down must not hide the others
             crashed.append(dialect)
             sys.stdout.write(f"{dialect}: crashed: {type(exc).__name__}\n")

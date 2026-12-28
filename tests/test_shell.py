@@ -15,7 +15,18 @@ from incognito_sql.connect.clients import block, stdio
 
 TYPOGRAPHIC = chr(0x2019)  # PowerShell ends a quoted string at it as at an apostrophe
 AWKWARD = rf"C:\Users\Jo O'Neil\My Shop{TYPOGRAPHIC}s\shop.yaml"  # and spaces
-WORDS = ["--config", AWKWARD, "--", "x=${X}", "a,b", "@all", "$HOME", "", "plain-word"]
+WORDS = [
+    "--config",
+    AWKWARD,
+    "it's $HOME `x` !1",
+    "--",
+    "x=${X}",
+    "a,b",
+    "@all",
+    "$HOME",
+    "",
+    "plain-word",
+]
 
 
 @pytest.mark.parametrize("windows", [True, False])
@@ -25,8 +36,7 @@ def test_each_form_quotes_an_awkward_path(
     monkeypatch.setattr(shell, "WINDOWS", windows)
     line = shell.join(["incognito-sql", "check", "--config", AWKWARD])
     if windows:
-        quoted = rf"'C:\Users\Jo O''Neil\My Shop{TYPOGRAPHIC * 2}s\shop.yaml'"
-        assert line == f"incognito-sql check --config {quoted}"
+        assert line == f'incognito-sql check --config "{AWKWARD}"'
     else:
         assert shlex.split(line) == ["incognito-sql", "check", "--config", AWKWARD]
 
@@ -46,6 +56,30 @@ def test_powershell_reads_its_form_back() -> None:
     assert run.stdout.strip() == ascii([w for w in WORDS if w])  # 5.1 drops an empty word
 
 
+def test_a_windows_path_is_quoted_so_that_git_bash_reads_it_too() -> None:
+    path = r"C:\Users\jo\shop.yaml"
+    assert shlex.split(shell.powershell(path)) == [path]  # bare, bash drops the backslashes
+
+
+@pytest.mark.parametrize("path", [AWKWARD, r"C:\it's\a;b & (c) #1.yaml", r"D:\O'Neil\%TEMP%\x"])
+def test_a_path_with_an_apostrophe_reads_the_same_in_git_bash(path: str) -> None:
+    assert shell.powershell(path) == f'"{path}"'
+    assert shlex.split(shell.powershell(path)) == [path]
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["it's $HOME", "it's `x`", "it's !1", 'it\'s "x"', r"\\nas\it's", "it's\\", "it's \u201cx"],
+)
+def test_a_word_that_double_quotes_would_change_keeps_powershell_s_form(word: str) -> None:
+    assert shell.powershell(word) == shell.literal(word)
+
+
+def test_a_powershell_literal_is_quoted_even_when_plain() -> None:
+    assert shell.literal("sqlite:///C:/shop.db") == "'sqlite:///C:/shop.db'"
+    assert shell.literal("O'Neil") == "'O''Neil'"
+
+
 @pytest.mark.parametrize("windows", [True, False])
 def test_claude_code_s_command_is_in_the_operator_s_form(
     monkeypatch: pytest.MonkeyPatch, *, windows: bool
@@ -54,7 +88,7 @@ def test_claude_code_s_command_is_in_the_operator_s_form(
     line = block(
         "claude-code", stdio("shop", Path(AWKWARD), "SHOP_DSN", "sqlite", release=None, python="py")
     )
-    assert ("O''Neil" in line) is windows
+    assert (f'"{Path(AWKWARD).resolve()}"' in line) is windows
     assert "'SHOP_DSN=${SHOP_DSN}'" in line  # single quotes: neither shell expands it
     if not windows:  # the entry names the config by its absolute path, as the OS resolves it
         assert str(Path(AWKWARD).resolve()) in shlex.split(line)
@@ -75,5 +109,5 @@ def test_demo_says_how_to_set_the_dsn_in_the_operator_s_shell(
     assert ("$env:DEMO_SHOP_DSN = 'sqlite:///" in out) is windows
     assert ("[Environment]::SetEnvironmentVariable('DEMO_SHOP_DSN', " in out) is windows
     assert ("restart the client" in out) is windows
-    assert ("export DEMO_SHOP_DSN=" in out) is not windows
+    assert "export DEMO_SHOP_DSN=" in out  # on Windows for Git Bash
     assert ("O''Neil" in out) is windows

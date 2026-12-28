@@ -2,6 +2,8 @@
 
 import json
 import random
+import subprocess
+import sys
 import tracemalloc
 from collections.abc import Iterator
 
@@ -84,14 +86,28 @@ def test_pieces_answer_every_window_as_the_texts_themselves_do() -> None:
     assert not all(w in pieces for w in windows)
 
 
-def test_pieces_do_not_keep_the_texts() -> None:
+def peak_of_the_first_pieces() -> int:
+    """Return the most memory the first `Pieces` of this process takes, in bytes."""
     fragments = Fragments(HIDDEN)
     tracemalloc.start()
-    try:
-        texts = _shown(random.Random(3), 300)  # noqa: S311 -- reproducible
-        pieces = Pieces(fragments, (t * 40 for t in texts))
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
-    assert peak < 1 << 16  # the texts are about 300 kB; joined, as Visible does, twice that
+    texts = _shown(random.Random(3), 300)  # noqa: S311 -- reproducible
+    pieces = Pieces(fragments, (t * 40 for t in texts))
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
     assert any(w in pieces for v in HIDDEN for w in Run(v.casefold(), v.casefold()).windows())
+    return peak
+
+
+def test_pieces_do_not_keep_the_texts() -> None:
+    # In a process of its own: `tracemalloc` counts the whole process, coverage and earlier
+    # tests included. One measurement, of the first call: a second would hide what only it takes.
+    done = subprocess.run(  # noqa: S603 -- this interpreter, this file
+        [sys.executable, __file__], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    # the texts are about 300 kB; joined, as Visible does, twice that
+    assert int(done.stdout) < 1 << 16
+
+
+if __name__ == "__main__":
+    print(peak_of_the_first_pieces())  # noqa: T201 -- the answer to the test above

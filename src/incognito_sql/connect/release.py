@@ -2,6 +2,7 @@
 
 import json
 from importlib.metadata import PackageNotFoundError, distribution
+from shutil import which
 
 
 def release() -> str | None:
@@ -23,3 +24,9 @@ def release() -> str | None:
     if (isinstance(info, dict) and info.get("editable")) or version == "0.0.0":
         return None
     return None if "dev" in version or "+" in version else version
+
+
+def program() -> list[str]:
+    """Return how to run this program again: a `uvx` run leaves no script on the PATH."""
+    version = release()
+    return ["uvx", f"incognito-sql=={version}"] if version and which("uvx") else ["incognito-sql"]

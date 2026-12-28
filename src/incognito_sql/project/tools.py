@@ -9,6 +9,7 @@ import webbrowser
 from collections.abc import Callable
 
 from incognito_sql.core.config import ColumnClass
+from incognito_sql.core.config.report import protection_warnings
 from incognito_sql.mcp.refusals import explained
 from incognito_sql.project import actions
 from incognito_sql.project.live import Live, NotReady
@@ -53,13 +54,14 @@ class Tools:
     def status(self) -> str:
         """Say what is set up in the project and what comes next."""
         setup = self._live.setup()
+        notes = protection_warnings(setup.decl) if setup.decl is not None else []
         info: dict[str, object] = {
             "project": str(self._place.root),
             "declaration": str(self._place.config) if self._place.config.exists() else None,
             "dsn_env": setup.decl.dsn_env if setup.decl is not None else None,
             "dsn_found_in": setup.found.source if setup.found is not None else None,
             "protection": setup.decl.protection if setup.decl is not None else None,
-        }
+        } | ({"protection_notes": notes} if notes else {})
         if setup.decl is None and setup.problem is None:
             return _json(info | {"ready": False, "next": start(self._run)})
         if setup.problem is not None:

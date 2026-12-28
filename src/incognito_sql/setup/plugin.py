@@ -2,16 +2,21 @@
 
 The repository is the plugins' marketplace: `.claude-plugin/marketplace.json` for Claude
 Code and `.agents/plugins/marketplace.json` for Codex point at `plugin/`, which holds
-both manifests, the MCP entry `.mcp.json` and the skill of `incognito_sql.setup.skill`,
-all pinned to this version. The client starts `incognito-sql project` in every project:
-the server finds the project's own setup there, and its tools make it.
+both manifests, each client's MCP entry and the skill of `incognito_sql.setup.skill`, all
+pinned to this version. Codex starts `incognito-sql project` in every project; Claude Code
+starts `launch.py`, which answers it at once and starts that server behind
+(`incognito_sql.setup.launcher`). The server finds the project's own setup there, and its
+tools make it.
 
 ``python -m incognito_sql.setup.plugin`` rewrites the files for the installed version;
 a test holds them equal to what it writes.
 """
 
 import json
+import subprocess
 import sys
+from functools import cache
+from importlib import resources
 from importlib.metadata import version
 from pathlib import Path
 
@@ -19,12 +24,15 @@ from incognito_sql.setup.guide import RULE
 from incognito_sql.setup.skill import NAME
 
 DESCRIPTION = (
-    "Set up incognito-sql: the agent connects a database through an MCP server and queries "
-    "it without receiving the personal data in it."
+    "Set up incognito-sql: the agent queries a database through an MCP server and gets "
+    "tokens in place of the values in columns you declare personal."
 )
 AUTHOR = {"name": "khodossss", "url": "https://github.com/khodossss"}
 REPOSITORY = "https://github.com/khodossss/incognito-sql"
 ROOT = "plugin"
+CODEX_SERVERS = "codex.mcp.json"
+CODEX_START_S = 600  # a first start on a slow network
+_LISTS = ("ping", "tools/list", "prompts/list", "resources/list", "resources/templates/list")
 
 
 def files(release: str) -> dict[str, str]:
@@ -61,20 +69,86 @@ def files(release: str) -> dict[str, str]:
         ".agents/plugins/marketplace.json": _json(codex_market),
         f"{ROOT}/.claude-plugin/plugin.json": _json(plugin),
         f"{ROOT}/.codex-plugin/plugin.json": _json(
-            {**plugin, "skills": "./skills/", "mcpServers": "./.mcp.json"}
+            {**plugin, "skills": "./skills/", "mcpServers": f"./{CODEX_SERVERS}"}
         ),
-        f"{ROOT}/.mcp.json": _json(server(release)),
+        f"{ROOT}/.mcp.json": _json(entry()),
+        f"{ROOT}/{CODEX_SERVERS}": _json(codex_entry(release)),
+        f"{ROOT}/launch.py": resources.files("incognito_sql.setup")
+        .joinpath("launcher.py")
+        .read_text("utf-8"),
+        f"{ROOT}/launch.json": _json({"command": server(release), **answers()}),
         f"{ROOT}/skills/{NAME}/SKILL.md": plugin_text(release),
     }
 
 
-def server(release: str) -> dict[str, object]:
-    """Return the MCP entry the client starts in every project: this release's server."""
-    command = {
-        "command": "uvx",
-        "args": ["--from", f"incognito-sql[mcp]=={release}", NAME, "project"],
-    }
+def entry() -> dict[str, object]:
+    """Return the MCP entry the client starts in every project: the launcher, with no package.
+
+    `uvx python` takes a Python of the user's, never the project's `.venv`; `-I` keeps the
+    project's folder and PYTHONPATH out of its imports.
+    """
+    launch = "${CLAUDE_PLUGIN_ROOT}/launch.py"
+    command = {"command": "uvx", "args": ["--python", ">=3.12", "python", "-I", launch]}
     return {"mcpServers": {NAME: command}}
+
+
+def codex_entry(release: str) -> dict[str, object]:
+    """Return Codex's entry: the server itself, given the time of a first start.
+
+    Codex tells a server nothing of the plugin's folder, and one started in that folder has
+    lost the project's: no launcher there. But it offers the tools of a server that comes up
+    late in the same session, as long as the server's time to start has not run out.
+    """
+    uvx, *args = server(release)
+    command = {"command": uvx, "args": args, "startup_timeout_sec": CODEX_START_S}
+    return {"mcpServers": {NAME: command}}
+
+
+def server(release: str) -> list[str]:
+    """Return the command of this release's project server, which the launcher starts."""
+    return ["uvx", "--from", f"incognito-sql[mcp]=={release}", NAME, "project"]
+
+
+@cache
+def answers() -> dict[str, object]:
+    """Ask this checkout's project server what the launcher answers in its place.
+
+    The server is started and asked over stdio, so the file holds its words as a client
+    reads them. No tool is called: nothing is opened or written. A user's `mcp` may be newer
+    than the locked one and word a schema differently; the server alone checks the arguments.
+    """
+    from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS  # noqa: PLC0415 -- the [mcp] extra
+
+    versions = list(HANDSHAKE_PROTOCOL_VERSIONS)
+    client = {"name": NAME, "version": "0"}
+    hello: dict[str, object] = {
+        "protocolVersion": versions[-1],
+        "capabilities": {},
+        "clientInfo": client,
+    }
+    asked: list[tuple[str, dict[str, object]]] = [("initialize", hello)]
+    asked += [(method, {}) for method in _LISTS]
+    lines = [
+        json.dumps({"jsonrpc": "2.0", "id": n, "method": method, "params": params})
+        for n, (method, params) in enumerate(asked)
+    ]
+    lines.insert(1, json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+    with subprocess.Popen(
+        [sys.executable, "-m", "incognito_sql", "project"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+    ) as process:
+        if process.stdin is None or process.stdout is None:
+            raise RuntimeError
+        process.stdin.write("\n".join(lines) + "\n")
+        process.stdin.flush()
+        replies = [json.loads(process.stdout.readline()) for _ in asked]
+        process.stdin.close()
+    said = {asked[reply["id"]][0]: reply["result"] for reply in replies}
+    first = said.pop("initialize")
+    del first["protocolVersion"]
+    return {"versions": versions, "hello": first, "answers": said}
 
 
 def plugin_text(version: str) -> str:
@@ -93,7 +167,9 @@ hide personal data from the agent while it writes SQL, or to change what incogni
 This plugin runs the incognito-sql server in every project. Its tools do the setup:
 `setup_status`, `create_demo`, `draft_declaration`, `open_cards`, then `describe` and
 `query`. Nothing is installed or run in a terminal, except the password, which is the
-human's. No step needs a client restart.
+human's, and a database driver: only SQLite works without one. If a tool says a driver is
+missing, give the human the command it names, whole, and do not run it yourself. After it the
+client is restarted; no other step needs that.
 
 1. Call `setup_status` first, and again after every step. It says what is set up and the
    next step; follow it.

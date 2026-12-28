@@ -5,10 +5,9 @@ import pytest
 from incognito_sql.core.pipeline import Gateway
 
 from .conftest import Field
-from .test_matrix import rows
+from .test_matrix import ROW_LIMIT_REFUSED, rows
 
 pytestmark = pytest.mark.integration
-REFUSED = {"error": "node_not_allowed", "sqlstate": None}
 COMPUTED = [
     "SELECT COUNT(*) FROM (SELECT id FROM orders LIMIT (SELECT phone FROM people WHERE id = 1)) q",
     "SELECT id FROM orders LIMIT (SELECT COUNT(*) FROM people)",
@@ -29,14 +28,14 @@ TSQL_COMPUTED = [
 def test_computed_row_limit_is_refused(field: Field, gateway: Gateway, sql: str) -> None:
     # As written (sqlglot would fold `1+1`), translated only for SQL Server's TOP.
     query = field.sql(sql) if field.backend.dialect == "tsql" else sql
-    assert gateway.query(query, "c1") == REFUSED
+    assert gateway.query(query, "c1") == ROW_LIMIT_REFUSED
 
 
 def test_tsql_computed_top_is_refused(field: Field, gateway: Gateway) -> None:
     if field.backend.dialect != "tsql":
         pytest.skip("TOP is SQL Server syntax")
     for sql in TSQL_COMPUTED:
-        assert gateway.query(sql, "c1") == REFUSED, sql
+        assert gateway.query(sql, "c1") == ROW_LIMIT_REFUSED, sql
 
 
 def test_integer_row_limits_still_work(field: Field, gateway: Gateway) -> None:

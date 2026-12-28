@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from incognito_sql.core.config import Operation, column_operations, load_declaration
+from incognito_sql.core.config.forms import FORMS, forms
 from incognito_sql.core.config.protection import (
     BASE,
     PRESETS,
@@ -14,17 +15,43 @@ from incognito_sql.core.config.protection import (
     summary,
     warning,
 )
-from incognito_sql.core.config.report import protection_lines
+from incognito_sql.core.config.report import protection_lines, protection_notices
 
 Writer = Callable[..., Path]
 
 COLUMNS = {"people": {"full_name": "identifier", "phone": "identifier", "id": "open"}}
 
 
-def test_default_profile_is_permissive(write_yaml: Writer) -> None:
+def test_default_profile_is_balanced(write_yaml: Writer) -> None:
     decl = load_declaration(write_yaml())
-    assert decl.protection == "permissive"
+    assert decl.protection == "balanced"
+    assert column_operations(decl, "people", "full_name") == PRESETS["balanced"]
+    assert forms(decl.protection, decl.protections) == FORMS["balanced"]
+
+
+@pytest.mark.parametrize("name", ["strict", "balanced", "permissive"])
+def test_a_named_profile_is_kept(write_yaml: Writer, name: str) -> None:
+    decl = load_declaration(write_yaml(protection=name))
+    assert column_operations(decl, "people", "full_name") == PRESETS[name]
+    assert forms(decl.protection, decl.protections) == FORMS[name]
+    assert not [line for line in protection_lines(decl) if "is not set" in line]
+
+
+def test_a_profile_of_ones_own_keeps_what_it_extends(write_yaml: Writer) -> None:
+    decl = load_declaration(
+        write_yaml(protections={"mine": {"extends": "permissive"}}, protection="mine")
+    )
     assert column_operations(decl, "people", "full_name") == PRESETS["permissive"]
+
+
+def test_a_profile_left_out_is_said(write_yaml: Writer) -> None:
+    decl = load_declaration(write_yaml())
+    [note] = protection_notices(decl)
+    assert note.startswith("note: protection is not set")
+    assert "balanced applies" in note
+    assert "permissive" in note  # what it was up to 0.1.4
+    assert note in protection_lines(decl)
+    assert protection_notices(load_declaration(write_yaml(protection="balanced"))) == []
 
 
 def test_presets_nest() -> None:
@@ -48,7 +75,11 @@ def test_custom_profile_extends_a_preset(write_yaml: Writer) -> None:
 
 def test_column_profile_overrides_the_database_profile(write_yaml: Writer) -> None:
     decl = load_declaration(
-        write_yaml(columns=COLUMNS, column_protection={"People": {"PHONE": "strict"}})
+        write_yaml(
+            columns=COLUMNS,
+            protection="permissive",
+            column_protection={"People": {"PHONE": "strict"}},
+        )
     )
     assert column_operations(decl, "people", "phone") == PRESETS["strict"]
     assert column_operations(decl, "people", "full_name") == PRESETS["permissive"]
@@ -100,7 +131,9 @@ def test_warning_for_what_follows_permissive() -> None:
 
 
 def test_a_profile_past_balanced_names_the_slow_channel(write_yaml: Writer) -> None:
-    wide = protection_lines(load_declaration(write_yaml(limits={"literal_budget": 7})))
+    wide = protection_lines(
+        load_declaration(write_yaml(protection="permissive", limits={"literal_budget": 7}))
+    )
     [series] = [line for line in wide if "slow channel" in line]
     assert "7 literals and 100 probes in each 3600 s window" in series
     narrow = protection_lines(load_declaration(write_yaml(protection="balanced")))
@@ -120,7 +153,9 @@ def test_an_unlimited_budget_is_said_at_start(write_yaml: Writer) -> None:
     )
     assert [line for line in lines if "limits.literal_budget is unlimited" in line]
     assert not [line for line in lines if "probe_budget is unlimited" in line]
-    wide = protection_lines(load_declaration(write_yaml(limits={"probe_budget": "unlimited"})))
+    wide = protection_lines(
+        load_declaration(write_yaml(protection="permissive", limits={"probe_budget": "unlimited"}))
+    )
     assert [line for line in wide if "limits.probe_budget is unlimited" in line]
     assert [line for line in wide if "20 literals and unlimited probes" in line]
 

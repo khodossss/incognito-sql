@@ -18,7 +18,7 @@ from incognito_sql.connect.clients import (
     valid_name,
     valid_variable,
 )
-from incognito_sql.connect.release import release
+from incognito_sql.connect.release import program, release
 from incognito_sql.connect.write import WRITABLE, WriteRefused, default_file, read, updated, write
 from incognito_sql.core.config import load_declaration
 from incognito_sql.problems import quiet_problem
@@ -163,8 +163,8 @@ def _advise(args: "argparse.Namespace", server: Server) -> None:
                 "incognito-sql: this installation is no published release: the entry runs it "
                 "by its own interpreter, so keep it where it is\n"
             )
-    config = f" --config {shell.quote(str(args.config))}" if args.config else ""
-    say(f"incognito-sql: then, as the agent's account: incognito-sql check{config}\n")
+    check = [*program(), "check", *(["--config", str(args.config)] if args.config else [])]
+    say(f"incognito-sql: then, as the agent's account: {shell.join(check)}\n")
 
 
 def _fail(message: str, code: int) -> int:

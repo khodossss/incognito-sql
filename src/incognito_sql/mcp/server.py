@@ -22,7 +22,8 @@ at most selected, grouped, counted with COUNT(DISTINCT), compared with = / IN, t
 with IS NULL. Hidden columns exist but cannot be named. A refusal is \
 {"error": <reason>, "sqlstate": ..., "retry": ..., "hint": ...}: `retry` is `rewrite` \
 (fix the query yourself), `ask_user` (only the user can lift it) or `stop` (give up on \
-this question); `hint` says why, the same for every refusal with that reason."""
+this question); `cause`, when present, names the construct that was refused; `hint` says \
+what to do, the same for every refusal with that reason and cause."""
 
 DESCRIBE_DESCRIPTION = """Name the DBMS (write SQL in its dialect) and list the tables \
 you can query: usable columns with their class (identifier, open, open_quasi) and the number \

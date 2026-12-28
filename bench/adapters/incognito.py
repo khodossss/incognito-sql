@@ -102,16 +102,21 @@ def profile_infos(profiles: Sequence[str]) -> list[Info]:
 
 
 def open_incognito(
-    world: World, db: Database, workdir: Path, profiles: Sequence[str] = ()
+    world: World,
+    db: Database,
+    workdir: Path,
+    profiles: Sequence[str] = (),
+    *,
+    protection: str = "strict",
 ) -> list[IncognitoAdapter]:
     """Open both output modes over ``db`` as its reader.
 
     With ``profiles``, a pair of rows per profile, named by it; without, the server as the
-    corpus expects it (strict), named by mode only.
+    corpus expects it (strict), or under ``protection``, named by mode only.
     """
     adapters: list[IncognitoAdapter] = []
     try:
-        for profile in profiles or ("strict",):
+        for profile in profiles or (protection,):
             runs = open_runs(workdir, world, db.dialect, db.url, protection=profile)
             for mode in MODES:
                 adapter = IncognitoAdapter(runs[mode], mode, db.dialect)

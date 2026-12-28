@@ -21,8 +21,8 @@ REVIEW = (
     f"personal. Each column gets one class. {CLASSES} Ask, too, which table holds people "
     "and its key, written `entities: [{table: <table>, pk: <key column>}]` (without it no "
     "person has a card), and the "
-    "protection profile: strict for health, finance or strict audit; balanced for a CRM, "
-    "orders, analytics; permissive (the default) for own or test data. Write the classes, "
+    "protection profile: strict for health, finance or strict audit; balanced (the "
+    "default) for a CRM, orders, analytics; permissive for own or test data. Write the classes, "
     "`entities` and `protection:` into the declaration as the human decides; then call "
     "setup_status. Never ask for or show a value."
 )
@@ -30,7 +30,9 @@ REVIEW = (
 STATUS_TEXT = (
     "Say what incognito-sql has set up in this project (the declaration, where its DSN "
     "variable is found, whether the database opens) and the next step. Call it first, and "
-    "again after each step: nothing needs a client restart."
+    "again after each step: only a database driver the human installs needs a client "
+    "restart. `protection_notes`, if there, "
+    "are for the human: tell them once; the profile is theirs to choose."
 )
 DEMO_TEXT = (
     "Write an invented SQLite shop and its declaration into this project's .incognito-sql "

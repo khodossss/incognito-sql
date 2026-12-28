@@ -5,7 +5,7 @@ from collections import Counter
 from sqlglot import exp
 from sqlglot.optimizer.scope import Scope, traverse_scope
 
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.catalog import Catalog
 from incognito_sql.core.sql.shape import branches, is_star, star_sources, visible_scopes
 
@@ -23,7 +23,7 @@ def check_names(tree: exp.Expr, catalog: Catalog) -> None:
     aliases = [alias.name.lower() for alias in held]
     tables = {name.lower() for name in catalog.columns}
     if any(n > 1 for n in Counter(ctes).values()) or _repeated(held):
-        raise Rejection(Reason.AMBIGUOUS_COLUMN)
+        raise Rejection(Reason.AMBIGUOUS_COLUMN, cause=Cause.REPEATED_ALIAS)
     if any(cte in tables or cte in aliases for cte in ctes):
         raise Rejection(Reason.AMBIGUOUS_COLUMN)
 

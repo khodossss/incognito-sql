@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from incognito_sql.check.windows import busy
 from incognito_sql.core.tokens.crypto import ENV_KEY, KEYRING_USER
 
 # A database login with a password: scheme of a DBMS driver, then user:password@.
@@ -24,6 +25,7 @@ class Access(Enum):
     READABLE = "readable"
     DENIED = "denied"
     MISSING = "missing"
+    BUSY = "busy"
 
 
 @dataclass(frozen=True)
@@ -46,13 +48,13 @@ def access(path: Path) -> Access:
         with path.open("rb"):
             return Access.READABLE
     except PermissionError:  # denied, or a folder on the way this user cannot enter
-        return Access.DENIED
+        return Access.BUSY if busy(path) else Access.DENIED
     except OSError:  # not found, or a path this OS cannot name: the probe proves nothing
         return Access.MISSING
 
 
 def file_finding(what: str, path: Path, fix: str) -> Finding:
-    """Probe one file: readable is a hole, missing is unknown, denied is closed.
+    """Probe one file: readable is a hole, missing or in use is unknown, denied is closed.
 
     The finding names the file by its argument, never by the path typed: a pasted
     secret is not repeated.
@@ -60,19 +62,28 @@ def file_finding(what: str, path: Path, fix: str) -> Finding:
     seen = access(path)
     if seen is Access.MISSING:
         return Finding(f"{what} not found", hole=False, fix="check the path", unknown=True)
+    if seen is Access.BUSY:  # Windows: a refusal that says nothing of the permissions
+        return Finding(
+            f"{what} is in use by another process",
+            hole=False,
+            fix="close what holds it and run check again",
+            unknown=True,
+        )
     return Finding(what, hole=seen is Access.READABLE, fix=fix)
 
 
 def file_findings(
     config: Path | None, env_file: Path | None, database: Path | None
 ) -> list[Finding]:
-    """Probe the secrets file, the token store next to the config, and a database file."""
+    """Probe reading the secrets, the token store and audit log beside the config, a database."""
     found: list[Finding] = []
     if env_file is not None:
         found.append(file_finding("secrets file (--env-file)", env_file, f"make it {_LOCK}"))
     if config is not None:
         tokens = config.parent / f"{config.stem}.tokens.db"
         found.append(file_finding("token store next to --config", tokens, f"make it {_LOCK}"))
+        log = config.parent / f"{config.stem}.audit.jsonl"
+        found.append(file_finding("audit log next to --config", log, f"make it {_LOCK}"))
     if database is not None:
         fix = "make it readable only by the service's OS user"
         found.append(file_finding("database file (--database)", database, fix))

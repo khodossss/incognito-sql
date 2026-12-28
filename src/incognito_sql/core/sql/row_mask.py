@@ -80,8 +80,8 @@ def unruled_readers(decl: Declaration, catalog: Catalog) -> list[str]:
     tables as they are, and which tables it reads is not worked out. A table of a family joined by
     inheritance (partitions, child and parent tables, either way and at any depth)
     that lacks a rule some table of its family has: its rows are read through the
-    others, and a query is masked only by the rules of the table it names (node
-    #110). Which rule is stricter is not worked out. One listed in
+    others, and a query is masked only by the rules of the table it
+    names. Which rule is stricter is not worked out. One listed in
     `verified_relations` is not named, nor one without open columns.
     """
     own: dict[str, frozenset[_Key]] = defaultdict(frozenset)

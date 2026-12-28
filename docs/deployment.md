@@ -1,7 +1,8 @@
 # Deployment: choose a profile
 
-The server keeps personal values away from the model. It cannot do that if the agent can
-log in to the database itself. Everything below protects one thing: **the agent must not
+The server keeps the values of identifier and hidden columns out of its answers to the
+model, within the limits of the [threat model](threat-model.md#what-it-does-not-protect-against).
+It cannot do that if the agent can log in to the database itself. Everything below protects one thing: **the agent must not
 know how to reach the database** (its password, or the file of a SQLite or DuckDB
 database) **nor the value key**.
 
@@ -16,8 +17,9 @@ the secrets.
 | An agent with a shell | can go around the server | reaches the database only through MCP |
 | Use it for | invented or your own data, or an agent without a shell | other people's personal data |
 
-An agent without a shell (Claude Desktop, a web chat) has nothing to go around the server
-with: there the convenient profile is close to closed.
+An agent with no shell, no file access and no control of your browser has no direct way
+around the server: there the convenient profile is close to closed. Other tools or MCP
+servers you connect to the same agent can bring such access back.
 
 This profile is about installation. What the model may do with an identifier column inside
 the server (`strict`, `balanced` or `permissive`) is the protection profile, set by
@@ -27,26 +29,54 @@ on purpose, `balanced` or `strict`.
 
 ## Check where you are
 
-Run this from the account the agent runs as, in the folder it works in, with the agent's
-own install of incognito-sql (the service's copy is out of its reach):
+Run this from the account the agent runs as, in the folder it works in, with an
+install of incognito-sql that account can run:
 
 ```sh
 incognito-sql check --config /srv/incognito/shop.yaml --env-file /srv/incognito/secrets.env --database /srv/incognito/shop.db
 ```
 
-It only reads. It tries what an agent could do: open the secrets file, the token store next
-to the config and the database file (`--database`, for SQLite or DuckDB); find the key or a
-database login in its environment, in its OS keyring, or in the settings of Claude Code,
-Claude Desktop or Cursor. It ends with one of:
+An administrator who wants evidence runs it from a copy the agent cannot replace, for
+example `sudo -u <agent's account> /opt/incognito-sql/bin/incognito-sql check ...`: the agent
+could change its own install. That run does not see the variables of the agent's own shell,
+so do both.
+
+It only reads and changes nothing. It tries what an agent could do:
+
+- read the secrets file, the token store and the audit log next to the config, and the
+  database file (`--database`, for SQLite or DuckDB);
+- change the policy: write, replace or unlock the config, the secrets, the token store, the
+  audit log, their folder or a folder above it;
+- become an administrator: root, or a member of a group such as `sudo`, `docker`,
+  Administrators (also without elevation) or `docker-users`;
+- find the key or a database login in its environment, in its OS keyring, or in the settings
+  of Claude Code, Claude Desktop, Cursor, Codex or OpenCode.
+
+It ends with one of:
 
 | Verdict | Exit code | Meaning |
 |---|---|---|
-| `profile: closed` | 0 | every probe was refused |
+| `profile: closed` | 0 | every probe was refused, for this account, at this moment |
 | `profile: convenient` | 1 | some probe got through; one `fix:` line per hole |
-| `profile: unknown` | 2 | a named path does not exist, or no path was named: nothing is proven |
+| `profile: unknown` | 2 | a named path does not exist or is in use by another process, or no config was named: nothing is proven |
 
-"Closed" covers what was probed. Without `--database` it says so: a SQLite file outside
-the service's folder would go unnoticed.
+### What `closed` does not mean
+
+`profile: closed` is not a certificate of security. It says that the doors `check` knows of
+were shut when it tried them.
+
+- **It covers one account at one moment.** Run it again after a change of the rights, of the
+  account's groups, of the config or of the version, and for every account an agent runs as.
+- **It does not look at** who can replace the program or its Python, `sudo` rules given
+  without a group, the database login's rights, personal data in open columns, or the browser
+  the cards are opened in. The [checklist](closed-checklist.md) does.
+- **It covers what you named.** Without `--env-file` or `--database` it says that the file was
+  not probed: a SQLite file outside the service's folder would go unnoticed.
+- **It reads the config, not the running service.** The service takes its config when it
+  starts: after a change, restart it, then ask for `describe` through MCP and compare the
+  operations it allows with the profile you chose.
+- **It says nothing of the answers.** What the model may learn from allowed queries is in the
+  [threat model](threat-model.md#what-it-does-not-protect-against).
 
 ## The closed profile
 
@@ -89,6 +119,9 @@ the service's folder would go unnoticed.
    ```
 
 6. Run `incognito-sql check` as the agent's account (above): it must say `profile: closed`.
+7. Go through the [checklist](closed-checklist.md): `check` does not look at who may
+   replace the program, `sudo` rules, the database login's rights, nor at what you declared
+   open.
 
 ### Where the database is
 
@@ -109,9 +142,11 @@ Windows) can `docker exec` into it and read the secrets.
 
 ### Linux
 
-The test suite runs this setup in a container (`tests/integration/test_closed_profile.py`):
+The test suite runs this setup in a container, without systemd
+(`tests/integration/test_closed_profile.py`):
 the agent's account cannot read the secrets, the database file or the token store, cannot
-issue a sign-in link, gets 401 without the token, and `check` reports `closed`.
+issue a sign-in link, gets 401 without the token, and `check` reports `closed`. It stops
+reporting it when the agent can write the config or is in the `docker` group.
 
 ```sh
 sudo useradd --system --create-home incognito
@@ -142,7 +177,12 @@ Install the package where the service account can run it (here a virtual environ
 
 ### Windows
 
-Not yet tested end to end; the Linux setup above is. In an administrator PowerShell:
+**Not yet tested end to end; the Linux setup above is.** The probes of `check` are tested on
+Windows; the account, the task and the sign-in below, as a whole, are not. Until they are, do
+not rely on this setup alone for other people's sensitive data: put the service on Linux, or
+try every item of the [checklist](closed-checklist.md) on the machine itself.
+
+In an administrator PowerShell:
 
 ```powershell
 $password = Read-Host -AsSecureString "Password for the incognito account"
@@ -154,13 +194,23 @@ C:\incognito\venv\Scripts\pip install "C:\path\to\incognito-sql[mcp]"
 # copy shop.yaml and secrets.env (and the database file) to C:\incognito, then:
 $action = New-ScheduledTaskAction -Execute C:\incognito\venv\Scripts\incognito-sql.exe -Argument "service --config C:\incognito\shop.yaml --env-file C:\incognito\secrets.env" -WorkingDirectory C:\incognito
 $trigger = New-ScheduledTaskTrigger -AtStartup
+# a task's defaults end it after 72 hours, keep it off on battery and never restart it:
+# here it has no time limit, runs on battery, and Windows is asked to restart it after a failure
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($password))
-Register-ScheduledTask -TaskName incognito-sql -Action $action -Trigger $trigger -User incognito -Password $plain
+Register-ScheduledTask -TaskName incognito-sql -Action $action -Trigger $trigger -Settings $settings -User incognito -Password $plain
 Start-ScheduledTask -TaskName incognito-sql
 ```
 
 If the task does not start with error 0x80070569, the account lacks the "Log on as a batch
 job" right: grant it in `secpol.msc`, Local Policies, User Rights Assignment.
+
+For a task registered before with the defaults, check its limit and correct it:
+
+```powershell
+(Get-ScheduledTask -TaskName incognito-sql).Settings.ExecutionTimeLimit   # PT72H: it stops after 72 hours; PT0S: no limit
+Set-ScheduledTask -TaskName incognito-sql -Settings $settings -User incognito -Password $plain   # both variables as above
+```
 
 ## Signing in to the cards
 

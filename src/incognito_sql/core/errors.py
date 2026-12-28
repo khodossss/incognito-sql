@@ -31,14 +31,41 @@ class Reason(StrEnum):
     INTERNAL_ERROR = "internal_error"
 
 
+class Cause(StrEnum):
+    """Which construct a refusal of the query's form is about; the model sees it as `cause`.
+
+    Only `node_not_allowed` and `ambiguous_column` carry one, and only where the check looks
+    at the query's own text and shape: the same difference shows when each construct is sent
+    alone. A refusal about an identifier, a hidden column, a literal, a token or a budget
+    never carries one: there a finer answer would itself tell something.
+    """
+
+    NOT_A_SELECT = "not_a_select"
+    ROW_LIMIT = "row_limit"
+    UNSUPPORTED_FUNCTION = "unsupported_function"
+    UNSUPPORTED_SYNTAX = "unsupported_syntax"
+    WINDOW_FUNCTION = "window_function"
+    COMPUTED_AGGREGATE = "computed_aggregate"
+    UNGROUPED_COLUMN = "ungrouped_column"
+    ORDER_BY_EXPRESSION = "order_by_expression"
+    STAR_PLACE = "star_place"
+    REPEATED_ALIAS = "repeated_alias"
+
+
 class Rejection(Exception):  # noqa: N818
     """A query was refused. `str()` is the reason value only: no SQL text, no values."""
 
     def __init__(
-        self, reason: Reason, sqlstate: str | None = None, detail: str | None = None
+        self,
+        reason: Reason,
+        sqlstate: str | None = None,
+        detail: str | None = None,
+        *,
+        cause: Cause | None = None,
     ) -> None:
-        """Hold the reason and, for database errors, the SQLSTATE and a scrubbed message."""
+        """Hold the reason, its cause, and for database errors the SQLSTATE and a message."""
         super().__init__(reason.value)
         self.reason = reason
         self.sqlstate = sqlstate
         self.detail = detail
+        self.cause = cause

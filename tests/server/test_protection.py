@@ -7,16 +7,24 @@ import pytest
 
 from incognito_sql import cli
 from incognito_sql.check.run import protection_report
+from incognito_sql.core.config import load_declaration
 
-from .conftest import GatewayFactory, World
+from .conftest import CONFIG, KEY, GatewayFactory, World
 
 NULL_TEST = "SELECT id FROM people WHERE full_name IS NOT NULL ORDER BY id"
 
 
-def test_default_profile_answers_a_null_test(make_gateway: GatewayFactory) -> None:
-    answer = make_gateway("").query(NULL_TEST, "c1")
-    assert "error" not in answer
-    assert answer["rows"] == [[1], [2], [3]]
+def test_default_profile_answers_a_null_test_and_refuses_a_series(world: World) -> None:
+    world.config.write_text(CONFIG, encoding="utf-8")  # no profile named
+    decl = load_declaration(world.config)
+    gw = cli.open_gateway(world.config, decl, f"sqlite:///{world.db}", KEY)
+    try:
+        assert gw.query(NULL_TEST, "c1")["rows"] == [[1], [2], [3]]
+        count = "SELECT count(*) FROM people WHERE "
+        for test in ("full_name LIKE 'I%'", "full_name > 'I'", "length(full_name) = 11"):
+            assert gw.query(count + test, "c1")["error"] == "pii_operation"
+    finally:
+        gw.close()
 
 
 def test_strict_refuses_a_null_test(make_gateway: GatewayFactory) -> None:
@@ -41,9 +49,39 @@ def test_serve_warns_the_operator_on_stderr(
     monkeypatch.setattr(cli, "_run_stdio", lambda _server: None)
     assert cli.main(["serve", "--config", str(world.config)]) == 0
     captured = capsys.readouterr()
+    assert "note: protection is not set" not in captured.err
     assert "warning: protection permissive" in captured.err
     assert "follows permissive" in captured.err
     assert captured.out == ""  # stdout belongs to MCP
+
+
+def test_serve_says_the_profile_left_out(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.config.write_text(CONFIG, encoding="utf-8")  # as an operator wrote it, no profile
+    monkeypatch.setattr(cli, "_run_stdio", lambda _server: None)
+    assert cli.main(["serve", "--config", str(world.config)]) == 0
+    captured = capsys.readouterr()
+    assert "note: protection is not set" in captured.err
+    assert "warning" not in captured.err
+    assert captured.out == ""
+
+
+def test_describe_tells_the_model_that_no_profile_is_named(
+    world: World, make_gateway: GatewayFactory
+) -> None:
+    # A client hides the server's stderr: the answers are the only way to the user.
+    assert "protection_note" not in make_gateway("protection: balanced\n").describe()
+    world.config.write_text(CONFIG, encoding="utf-8")  # as an operator wrote it, no profile
+    decl = load_declaration(world.config)
+    gw = cli.open_gateway(world.config, decl, f"sqlite:///{world.db}", KEY)
+    try:
+        note = str(gw.describe()["protection_note"])
+    finally:
+        gw.close()
+    assert "balanced applies" in note
+    assert "releases up to 0.1.4 applied permissive" in note
+    assert "Tell the user" in note
 
 
 def test_balanced_serve_says_nothing(
@@ -52,7 +90,7 @@ def test_balanced_serve_says_nothing(
     world.write_config("protection: balanced\n")
     monkeypatch.setattr(cli, "_run_stdio", lambda _server: None)
     assert cli.main(["serve", "--config", str(world.config)]) == 0
-    assert "warning" not in capsys.readouterr().err
+    assert "incognito-sql:" not in capsys.readouterr().err
 
 
 def test_check_prints_what_the_profiles_open(world: World, tmp_path: Path) -> None:

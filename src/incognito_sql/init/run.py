@@ -9,6 +9,7 @@ from incognito_sql.connect.clients import valid_variable
 from incognito_sql.core.config import load_declaration
 from incognito_sql.core.db import DIALECTS, make_engine
 from incognito_sql.core.sql.catalog import Catalog, reflect
+from incognito_sql.drivers import driver_problem
 from incognito_sql.envfile import EnvFileError, load_env_file
 from incognito_sql.init.report import Samples, contradictions, reason
 from incognito_sql.init.sampling import sample
@@ -113,7 +114,7 @@ def inspect_database(
         finally:
             engine.dispose()
     except Exception as exc:  # noqa: BLE001 -- driver text may quote the DSN
-        msg = f"cannot {step} ({type(exc).__name__})"
+        msg = driver_problem(exc) or f"cannot {step} ({type(exc).__name__})"
         raise StepError(msg) from None
     return catalog, samples, missed
 

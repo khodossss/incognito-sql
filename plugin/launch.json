@@ -1,0 +1,180 @@
+{
+  "command": [
+    "uvx",
+    "--from",
+    "incognito-sql[mcp]==0.2.0",
+    "incognito-sql",
+    "project"
+  ],
+  "versions": [
+    "2024-11-05",
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25"
+  ],
+  "hello": {
+    "capabilities": {
+      "prompts": {
+        "listChanged": false
+      },
+      "resources": {
+        "listChanged": false,
+        "subscribe": false
+      },
+      "tools": {
+        "listChanged": false
+      }
+    },
+    "instructions": "You query a database that holds personal data. You never receive the real value of an\nidentifier column (a name, phone number, e-mail, document number and the like): it comes back\nas a pseudonym. Call `describe` first, then `query`.\n\nWriting SQL\n- One read-only SELECT (WITH, UNION, INTERSECT and EXCEPT are fine) in the dialect `describe`\n  names, over the columns it lists. An alias must not repeat the name of a column.\n- Under most protection profiles SUM and AVG take a stored column, or a CASE that gives small\n  whole numbers such as 1 and 0, but not a calculation: not `SUM(a * b)`, `SUM(ROUND(x))` or\n  `SUM(CASE WHEN ... THEN x END)`, nor a column calculated in a subquery. Calculate on finished\n  totals, `ROUND(SUM(x), 2)` or `100.0 * SUM(a) / COUNT(*)`, and put conditions in WHERE.\n- An identifier column admits only its `identifier_operations`. Literals, sorting and\n  comparisons on identifiers are limited per hour; tokens are not.\n- Let the database calculate. Do not add up, multiply or average rows yourself in place of a\n  refused query, least of all money.\n\nAfter a refusal: `{\"error\": ..., \"retry\": ..., \"hint\": ...}`, sometimes with `cause`\n- `hint` says what is accepted; `cause` names the construct to change. A refusal with a `cause`\n  is about the form of the SQL, not about personal data.\n- `retry: \"rewrite\"`: change the query as the hint says. The same `error` and `cause` again\n  means the construct is still there: take another form from the hint, not a variation of the\n  refused one. Stop when no accepted form answers the question.\n- `retry: \"ask_user\"`: only the user or the operator can lift it. Tell the user; do not send the\n  same query again. A query that does not need what was refused is fine.\n- `retry: \"stop\"`: final for this question.\n- When you stop, give what the database did answer and say what is missing and why. Never guess\n  a number.\n- Rewording a question to get an identifier's value in another shape is not a fix. No tool\n  reveals a value.\n\nReading the answer\n- An identifier cell is a link such as `http://127.0.0.1:<port>/v/tk_abcdefghijklmnop`, or a\n  label such as `name_1`: a pseudonym, not missing data. Same link = same value, in every query\n  while the token lives (24 hours by default).\n- A label is local to one answer: `labels` maps it to `{table: [primary keys]}`; follow up by key.\n- `‹hidden: looks like personal data›` or a `/m/` link is a masked cell, of no use in SQL; numbers\n  of 10 or more digits are masked too. NULL means NULL, except in columns under `hidden_in_some_rows`.\n- `truncated`: the row limit cut the answer. Without an outer ORDER BY the row order is random.\n\nFollowing up: compare an identifier column with the `tk_...` part of a link,\n`WHERE full_name = 'tk_abcdefghijklmnop'` or IN; it matches every spelling. A literal the user\ngave you works the same way.\n\nShowing people to the user: when a row holds the table's `person_key`, link it once to the\nperson's card, `http://127.0.0.1:<port>/p/<table>/<key value>` (host and port as in the value\nlinks); otherwise keep the value links. Write in the language the user writes in.\n",
+    "serverInfo": {
+      "name": "incognito-sql",
+      "version": ""
+    }
+  },
+  "answers": {
+    "ping": {},
+    "tools/list": {
+      "tools": [
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "description": "Say what incognito-sql has set up in this project (the declaration, where its DSN variable is found, whether the database opens) and the next step. Call it first, and again after each step: only a database driver the human installs needs a client restart. `protection_notes`, if there, are for the human: tell them once; the profile is theirs to choose.",
+          "inputSchema": {
+            "properties": {},
+            "type": "object",
+            "title": "setup_statusArguments"
+          },
+          "name": "setup_status"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "description": "Write an invented SQLite shop and its declaration into this project's .incognito-sql folder, ready to query. Only when the project has no declaration yet.",
+          "inputSchema": {
+            "properties": {},
+            "type": "object",
+            "title": "create_demoArguments"
+          },
+          "name": "create_demo"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "description": "Write a declaration draft from the database's schema into this project's .incognito-sql folder (if one exists, list its contradictions instead). `dialect` is sqlite, duckdb, postgres, mysql or tsql. A database file: give `database_file` (its path; sqlite or duckdb). A server database: give `dsn_env`, the variable the human set with `secret`. Values are sampled to suggest personal columns, never returned.",
+          "inputSchema": {
+            "properties": {
+              "dialect": {
+                "title": "Dialect",
+                "type": "string"
+              },
+              "dsn_env": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dsn Env"
+              },
+              "database_file": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Database File"
+              }
+            },
+            "required": [
+              "dialect"
+            ],
+            "type": "object",
+            "title": "draft_declarationArguments"
+          },
+          "name": "draft_declaration"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "description": "Open the card page in the human's own browser, signed in, so they see the real values behind the links. The sign-in link is never returned to you.",
+          "inputSchema": {
+            "properties": {},
+            "type": "object",
+            "title": "open_cardsArguments"
+          },
+          "name": "open_cards"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "description": "Run one read-only SQL SELECT and get the rows as JSON.\n\nIdentifier cells (names, phones, e-mails...) come back as links ending in a token `tk_...` (or as labels like `name_1` in labels mode): pseudonyms, not missing data. Same link = same value. To follow up on a value, compare an identifier column with the token: `WHERE full_name = 'tk_...'` or `IN ('tk_...', ...)`, or with a literal a human gave you. What an identifier column admits is listed by `describe` (identifier_operations): at most selected, grouped, counted with COUNT(DISTINCT), compared with = / IN, tested with IS NULL. Hidden columns exist but cannot be named. A refusal is {\"error\": <reason>, \"sqlstate\": ..., \"retry\": ..., \"hint\": ...}: `retry` is `rewrite` (fix the query yourself), `ask_user` (only the user can lift it) or `stop` (give up on this question); `cause`, when present, names the construct that was refused; `hint` says what to do, the same for every refusal with that reason and cause.",
+          "inputSchema": {
+            "properties": {
+              "sql": {
+                "title": "Sql",
+                "type": "string"
+              }
+            },
+            "required": [
+              "sql"
+            ],
+            "type": "object",
+            "title": "queryArguments"
+          },
+          "name": "query"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "description": "Name the DBMS (write SQL in its dialect) and list the tables you can query: usable columns with their class (identifier, open, open_quasi) and the number of hidden columns per table. Hidden columns are counted, never named, and any query that mentions one is refused. `identifier_operations` lists what may be done with an identifier column; a table lists its own for a column that differs. A table of people names its `person_key`: link a row that holds it to the person's card.",
+          "inputSchema": {
+            "properties": {},
+            "type": "object",
+            "title": "describeArguments"
+          },
+          "name": "describe"
+        }
+      ]
+    },
+    "prompts/list": {
+      "prompts": []
+    },
+    "resources/list": {
+      "resources": []
+    },
+    "resources/templates/list": {
+      "resourceTemplates": []
+    }
+  }
+}

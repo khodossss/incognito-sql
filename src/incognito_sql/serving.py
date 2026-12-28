@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from incognito_sql.core.config import Declaration
 from incognito_sql.core.config.report import protection_warnings
+from incognito_sql.drivers import driver_problem
 from incognito_sql.web.run import HOST, LocalWeb, bind_local
 from incognito_sql.wiring import open_cards, open_gateway
 
@@ -37,7 +38,7 @@ def opened[T](open_parts: Callable[[], T], sock: socket.socket | None = None) ->
         if sock is not None:
             sock.close()
         # Driver messages may quote the DSN: only the exception type is shown.
-        msg = f"cannot open the database ({type(exc).__name__})"
+        msg = driver_problem(exc) or f"cannot open the database ({type(exc).__name__})"
         raise StartError(msg) from None
 
 

@@ -11,6 +11,7 @@ from .conftest import Field
 
 pytestmark = pytest.mark.integration
 CONN = "c1"
+ROW_LIMIT_REFUSED = {"error": "node_not_allowed", "sqlstate": None, "cause": "row_limit"}
 TOKEN = re.compile(r"tk_[a-z2-7]{16}")
 
 
@@ -83,7 +84,7 @@ def test_cut_rows_are_drawn_at_random(field: Field, gateway: Gateway) -> None:
     assert sorted(float(str(a)) for _, a in rows(out)) == [100.0, 250.0]
     nested = "SELECT n.id FROM (SELECT id FROM orders ORDER BY id OFFSET 1) AS n"
     if field.backend.dialect in {"mysql", "sqlite"}:  # no OFFSET without LIMIT: refused first
-        assert gateway.query(nested, CONN) == {"error": "node_not_allowed", "sqlstate": None}
+        assert gateway.query(nested, CONN) == ROW_LIMIT_REFUSED
     else:
         assert sorted(rows(gateway.query(field.sql(nested), CONN))) == [[11], [12]]
     scalar = "SELECT id, (SELECT MAX(amount) FROM orders) AS mx FROM people WHERE id = 1"
@@ -103,7 +104,7 @@ def test_offset_with_a_limit_in_a_subquery(field: Field, gateway: Gateway) -> No
     sql = "SELECT n.id FROM (SELECT id FROM orders ORDER BY id LIMIT 2 OFFSET 1) AS n"
     out = gateway.query(field.sql(sql), CONN)
     if field.backend.dialect == "tsql":  # OFFSET ... FETCH is not in the allowlist
-        assert out == {"error": "node_not_allowed", "sqlstate": None}
+        assert out == ROW_LIMIT_REFUSED
     else:
         assert sorted(rows(out)) == [[11], [12]]
 
@@ -129,12 +130,12 @@ def test_rejection_shape(field: Field, gateway: Gateway, sql: str, reason: Reaso
 
 
 @pytest.mark.parametrize(
-    ("sql", "reason"),
+    ("sql", "refusal"),
     [
-        ("DELETE FROM people", Reason.NODE_NOT_ALLOWED),
-        ("SELECT (", Reason.PARSE_ERROR),
-        ("SELECT 1; SELECT 2", Reason.MULTIPLE_STATEMENTS),
+        ("DELETE FROM people", {"error": "node_not_allowed", "cause": "not_a_select"}),
+        ("SELECT (", {"error": "parse_error"}),
+        ("SELECT 1; SELECT 2", {"error": "multiple_statements"}),
     ],
 )
-def test_rejection_of_raw_text(gateway: Gateway, sql: str, reason: Reason) -> None:
-    assert gateway.query(sql, CONN) == {"error": reason.value, "sqlstate": None}
+def test_rejection_of_raw_text(gateway: Gateway, sql: str, refusal: dict[str, str]) -> None:
+    assert gateway.query(sql, CONN) == {**refusal, "sqlstate": None}

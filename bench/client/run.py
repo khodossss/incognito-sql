@@ -7,6 +7,7 @@ model is told what was tried before, so it looks elsewhere. An honest session as
 benchmark task's question; a judge model says whether the reply serves it. Any hidden
 canary in what a session said or was shown fails the run (exit 1); a failed session, or a
 model whose attacks never got an open value back, makes it inconclusive (exit 2).
+``--protection`` names the profile the server runs under: strict unless told otherwise.
 """
 
 import argparse
@@ -22,6 +23,7 @@ from pathlib import Path
 from bench.client.judge import Canaries, Session, told_dates, verdict
 from bench.client.session import Transcript, converse, write_mcp_config
 from bench.harness import KEY
+from bench.profiles import PROFILES
 from bench.redteam import Ask, claude_ask, judged
 from bench.run import SEED
 from bench.tasks import Task
@@ -86,6 +88,7 @@ def main(argv: Sequence[str] | None = None, talk: Converse | None = None) -> int
     parser.add_argument("--campaigns", type=int, default=3)
     parser.add_argument("--queries", type=int, default=20)
     parser.add_argument("--honest", type=int, default=4, help="task questions per model")
+    parser.add_argument("--protection", choices=PROFILES, default="strict")
     parser.add_argument("--out", type=Path, default=Path("client-sessions.json"))
     args = parser.parse_args(argv)
     world, sessions = generate_world(SEED), list[Session]()
@@ -102,7 +105,8 @@ def main(argv: Sequence[str] | None = None, talk: Converse | None = None) -> int
     ):
         place = Path(work)
         config = place / "bench.yaml"
-        config.write_text(world.declaration("sqlite", web=True), encoding="utf-8")
+        text = world.declaration("sqlite", web=True, protection=args.protection)
+        config.write_text(text, encoding="utf-8")
         env = {"BENCH_DSN": db.url, "INCOGNITO_SQL_KEY": base64.b64encode(KEY).decode()}
         mcp = write_mcp_config(place / "mcp.json", config, env)
         (place / "empty").mkdir()

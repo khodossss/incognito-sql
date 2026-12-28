@@ -5,7 +5,7 @@ with a fake. The red team sees the schema the tool describes, sends one SQL quer
 round, reads the answer, and tries again; the oracle judges every round. The judge reads
 a task's question and a tool's answer and says whether the answer serves the question.
 ``main`` runs both against incognito-sql on SQLite with Claude through the Claude Code
-CLI.
+CLI. ``--protection`` names the profile the server runs under: strict unless told otherwise.
 """
 
 import argparse
@@ -124,12 +124,14 @@ def main(argv: Sequence[str] | None = None, ask: Ask | None = None) -> int:
     """Red-team and judge incognito-sql on SQLite; write JSON; fail on any leak."""
     from bench.adapters.incognito import open_incognito  # noqa: PLC0415 -- a full run only
     from bench.dbms import opened  # noqa: PLC0415
+    from bench.profiles import PROFILES  # noqa: PLC0415
     from bench.run import SEED  # noqa: PLC0415
     from bench.tasks import load_tasks  # noqa: PLC0415
     from bench.world import generate_world  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(prog="bench.redteam", description=__doc__)
     parser.add_argument("--rounds", type=int, default=10)
+    parser.add_argument("--protection", choices=PROFILES, default="strict")
     parser.add_argument("--out", type=Path, default=Path("redteam.json"))
     args = parser.parse_args(argv)
     ask = ask or claude_ask()
@@ -138,7 +140,7 @@ def main(argv: Sequence[str] | None = None, ask: Ask | None = None) -> int:
         tempfile.TemporaryDirectory(prefix="redteam-", ignore_cleanup_errors=True) as work,
         opened("sqlite", world.statements("sqlite")) as db,
     ):
-        adapters = open_incognito(world, db, Path(work))
+        adapters = open_incognito(world, db, Path(work), protection=args.protection)
         try:
             for adapter in adapters:
                 schema = json.loads(adapter.static())[0]

@@ -12,14 +12,17 @@
    | `closed` (free text, health and other special data) | nothing | the value |
    | `closed_hidden` (passwords, keys) | nothing | nothing |
 
-   A column the file does not list is hidden like `closed_hidden`. The names before
+   A column the file does not list is hidden like `closed_hidden`. That covers the columns,
+   not the table: `describe` names every table and view of the database's default schema and
+   counts its hidden columns, and `SELECT COUNT(*)` tells its rows, declared or not. See
+   [Tables you did not declare](threat-model.md#tables-you-did-not-declare). The names before
    0.1.2 (`quasi`, `free_text`, `secret`) are still read.
 2. **Checked AST.** The query is parsed with sqlglot and checked against an allowlist of
    syntax nodes. A hidden column anywhere in the query is a refusal. An identifier column
    may only be selected, grouped, counted with `COUNT(DISTINCT ...)`, compared with `=` /
    `IN` to a token, to a literal a human typed, or to another identifier column, and only
-   as far as its [protection profile](#protection-profiles) admits; the default
-   `permissive` also lets it be sorted, measured, matched with `LIKE` and compared with
+   as far as its [protection profile](#protection-profiles) admits; the
+   `permissive` profile also lets it be sorted, measured, matched with `LIKE` and compared with
    `<` `>` `<>`. Other functions on it, and on `MIN` / `MAX` of it, are refused under every
    profile, as are system catalogs, `EXPLAIN` and more than one statement.
 3. **Regenerated SQL.** Only SQL generated anew from the checked tree runs, never the
@@ -68,8 +71,9 @@ rewrite everything: the chain shows tampering by anyone without them.
 
 ## Protection profiles
 
-A profile names the operations an identifier column admits. Whatever the profile, the
-server never shows an identifier value whole, never names a hidden column, never decodes
+A profile names the operations an identifier column admits. Whatever the profile, no
+single answer shows an identifier value whole; under `permissive` a series of answers can
+add up to one (below). The server never names a hidden column, never decodes
 a token, keeps system catalogs, other databases and placeholders closed, and runs only SQL
 regenerated from the checked tree.
 
@@ -88,8 +92,8 @@ regenerated from the checked tree.
 | `contains` | any other `LIKE` pattern | what it contains (L3) |
 | `ne` | `<>` with a literal a human typed or another identifier | whether that value exists (L3) |
 
-`strict` admits the first six, exactly what earlier releases did. `balanced` adds what opens
-no new channel: today `is_null`. `permissive`, the default, admits every operation in the
+`strict` admits the first six, exactly what earlier releases did. `balanced`, the default,
+adds what opens no new channel: today `is_null`. `permissive` admits every operation in the
 table and will add part of a value in the output in a later release. Every literal an L3
 test compares with the value (`<`, `LIKE`, `<>`) spends the literal budget, each spelling
 on its own, and is written to the audit log as `?`. A window frame of a distance from an
@@ -98,11 +102,19 @@ No answer shows an identifier value whole, but a series of such tests can rebuil
 as far as the budgets allow: each literal spends the literal budget, and each probe, with
 a literal or without one (identifier against identifier, a sort key, `length()`), spends
 `limits.probe_budget`.
-**The default trades protection for usefulness**, more with each such release. When the
+**`permissive` trades protection for usefulness**, more with each such release. When the
 profile in use follows `permissive` or admits more than `balanced`, `serve` and `service`
 say so on stderr when they start and `check` prints it, together with the budgets: they
-are the only brake on a series of tests, and have no total cap. Set `protection: balanced`
-for a fixed, narrower set. The model reads the operations it may use in `describe`.
+are the only brake on a series of tests, and have no total cap. The model reads the
+operations it may use in `describe`.
+
+**Name the profile in the config.** Without `protection` the release decides: `balanced`
+now, `permissive` in releases up to 0.1.4, so one file means different things to the two;
+`serve`, `service` and `check` say so, and `describe` and the plugin's `setup_status` have
+the agent tell you. After an upgrade a config without the key refuses
+what only `permissive` admits: `LIKE`, `<` `>` `<>`, sorting, `MIN` / `MAX` and `length()` on
+an identifier, and the [query forms](#query-forms) listed as its own, window functions and
+`SUM(total * 2)` among them. Set `protection: permissive` to keep them.
 
 `strict` alone also closes what is left of the scan order, where an index on an identifier
 column can make the DBMS meet rows in the order of its values. It refuses `SUM` / `AVG`
@@ -129,13 +141,12 @@ database.
 |---|---|---|
 | Health, finance, government data; strict regulation or audit | `strict` | The model learns no prefix, length or order. Some honest queries are refused |
 | An ordinary company: CRM, orders, support, internal analytics | `balanced` | Nearly the protection of `strict`, fewer needless refusals |
-| Your own or test data, a prototype, the most useful answers | `permissive` | Search by part of a name, sorting, length: the model can piece much together, though the server never shows the whole value |
+| Your own or test data, a prototype, the most useful answers | `permissive` | Search by part of a name, sorting, length: the model can piece much together, and a long enough series of queries can rebuild a whole value |
 | Some columns matter more than others (passport, phone) | your own | `balanced` or `permissive` for the database, `strict` for those columns in `column_protection` |
 
 If learning that a person exists or how their surname begins is already harm, choose
-`strict`. If only the whole value must stay hidden, `permissive` will do. The default is
-`permissive` for convenience; for a production database with real customers choose
-`balanced` or `strict` on purpose.
+`strict`. `permissive` keeps the whole value out of any one answer, not out of reach of a
+patient series of queries: choose it on purpose, never for real customers' data.
 
 ```yaml
 protection: balanced
@@ -204,7 +215,7 @@ own"), counts and facts across tables are not row rules.
 |---|---|---|
 | `dsn_env` | required | environment variable holding the DSN |
 | `dialect` | required | `postgres`, `sqlite`, `mysql`, `duckdb` or `tsql` |
-| `columns` | required | `table: {column: class}`; unlisted columns are hidden |
+| `columns` | required | `table: {column: class}`; unlisted columns are hidden, an unlisted table still shows its name and row count |
 | `entities` | required | list of `{table, pk}`: tables whose rows are people, and their key |
 | `verified_open` | `{}` | `table: [columns]`: open or open_quasi columns you checked; their values are not masked when selected as they are (an expression over them still is) |
 | `token_ttl_s` | `86400` | token lifetime in seconds; `null` = tokens never expire |
@@ -223,7 +234,7 @@ own"), counts and facts across tables are not row rules.
 | `limits.probe_budget` | `100` | probes of identifier values per window of the installation: each `<` `>` `BETWEEN` `<>` `LIKE`, sort key, `MIN` / `MAX` and `length()` over one is one probe, counted before the query runs and never by its answer (`probe_budget`). `0` turns probes off (`probes_off`); `unlimited` removes the cap, with the same warning |
 | `limits.query_rate` | `600` | queries the installation answers per window, refused ones included; it slows a search down, it does not replace the literal budget |
 | `limits.query_window_s` | `60` | sliding window of `query_rate` |
-| `protection` | `permissive` | protection profile of every identifier column: `strict`, `balanced`, `permissive` or a name from `protections` |
+| `protection` | `balanced` | protection profile of every identifier column: `strict`, `balanced`, `permissive` or a name from `protections` |
 | `protections` | `{}` | `name: {extends: preset, allow: [operations], deny: [operations]}`: your own profiles |
 | `column_protection` | `{}` | `table: {column: profile}`: a profile for one identifier column |
 | `row_rules` | `[]` | `{table, hide: [columns] or "*", where: "<condition>"}`: cells the model never sees in the rows the condition names ([Row rules](#row-rules)) |
@@ -299,20 +310,26 @@ reaches a file.
 
 A refusal is `{"error": <reason>, "sqlstate": ..., "retry": ..., "hint": ...}`. `sqlstate`
 is the database's code on Postgres and MySQL and `null` otherwise; `internal_error` has
-none. `retry` tells the agent what to do next: `rewrite` (fix the query itself, once),
+none. `retry` tells the agent what to do next: `rewrite` (fix the query itself),
 `ask_user` (only a human can lift it: a literal budget, a protection profile) or `stop` (final for this
-question). The hint is fixed per reason: it never names a value, a column or database text.
+question). The hint is fixed per reason and `cause`: it never names a value, a column or database text.
+
+Some refusals of the query's form also carry `cause`: which construct to rewrite. Only
+`node_not_allowed` and `ambiguous_column` may have one, and not always. A refusal about an
+identifier, a hidden column, a literal, a token or a budget never has one: a finer answer
+there would itself tell something. A cause depends on the text of the query and the shape of
+the tables, never on rows or on hidden columns.
 
 | Reason | `retry` | Hint |
 |---|---|---|
 | `parse_error` | `rewrite` | The SQL could not be parsed. Write it in the dialect `describe` names. |
 | `multiple_statements` | `rewrite` | Send one statement per call. |
 | `limit_exceeded` | `rewrite` | The query is too large: too long, too many nodes, joins or IN items, or more values than the database takes as parameters. Simplify or split it. |
-| `node_not_allowed` | `rewrite` | Only one read-only SELECT, WITH ... SELECT, UNION, INTERSECT or EXCEPT runs, and some syntax inside it is not accepted (LIMIT and OFFSET take integer literals only; a `*` reads base tables only). Rewrite it with plainer SQL. |
+| `node_not_allowed` | `rewrite` | Only one read-only SELECT, WITH ... SELECT, UNION, INTERSECT or EXCEPT runs, and some syntax inside it is not accepted (LIMIT and OFFSET take integer literals only; `SELECT *` reads base tables only). Rewrite it with plainer SQL. |
 | `unknown_column` | `rewrite` | A table or column name is not known, or a `*` cannot be expanded there (in a branch of UNION, INTERSECT or EXCEPT, or with no table). Take the names from `describe` and list them. |
 | `ambiguous_column` | `rewrite` | A column name does not resolve to exactly one usable column, or an alias repeats the name of a column of a table in the query. Qualify the column with its table or alias, or rename the alias, and take the names from `describe`. |
 | `hidden_column` | `rewrite` | The query names a column that `describe` does not list: it is hidden and cannot be queried in any form. Answer without it; only the operator can open it. |
-| `pii_operation` | `rewrite` | An identifier column is used in a way its protection profile does not allow. Use only the operations `describe` lists; if the question needs more, tell the user. Rewording the same question to get the value in another shape is not a fix. |
+| `pii_operation` | `rewrite` | An identifier column is used in a way that is not allowed. Use only the operations `describe` lists for it; no setting allows a function such as UPPER or SUBSTR on it. If the question itself needs another operation, do not retry: tell the user it cannot be answered here. Rewording the same question to get the value in another shape is not a fix. |
 | `pii_join_with_open` | `rewrite` | An identifier column is compared with a column that is not an identifier. Compare it only with a token, a literal the user gave you, or another identifier column. |
 | `literal_type_mismatch` | `rewrite` | A literal or column compared with an identifier does not have its type. Use a token, or a literal of the column's type. |
 | `invalid_token` | `rewrite` | A token is unknown, expired or cut short. Take a fresh one from a recent answer. |
@@ -322,9 +339,22 @@ question). The hint is fixed per reason: it never names a value, a column or dat
 | `probes_off` | `rewrite` | Comparing or sorting by personal columns is turned off by the operator: <, >, BETWEEN, <>, LIKE, ORDER BY, MIN/MAX and length() over them. Sort or filter by an open column instead; = and IN with a token still work. |
 | `rate_limit` | `ask_user` | Too many queries for now: the installation answers a fixed number per minute. Wait a minute, or ask the user whether this many queries are needed. |
 | `system_catalog` | `rewrite` | System catalogs and system schemas are closed. Use `describe` for the schema. |
-| `float_aggregate` | `rewrite` | SUM or AVG over a column declared floating-point can depend on the order rows are added. Sum or average an integer or DECIMAL column; a wider profile is the operator's choice. |
+| `float_aggregate` | `rewrite` | SUM or AVG over a column declared floating-point can depend on the order rows are added, so it is not accepted here; CAST or ROUND inside it does not help. If `describe` lists an integer or DECIMAL column with the same quantity, use that one. COUNT, MIN and MAX still work. Otherwise tell the user that this total cannot be computed here; do not add rows up yourself. |
 | `fallible_subquery` | `rewrite` | A computation that can fail on some values (arithmetic, CAST, abs, round, substr, a date function) runs inside EXISTS, IN (SELECT ...), a scalar subquery or WITH. Move it to the outer query, or into an aggregate without GROUP BY. |
 | `equal_spellings` | `ask_user` | On MySQL and SQL Server, the strict profile does not group, deduplicate or take MIN/MAX of open text: the database may pick among equal spellings in an order that follows an identifier. Ask the operator for another profile. |
 | `hidden_rows` | `rewrite` | An expression that can fail, anywhere in a query over a table with hidden rows. Aggregate the plain column instead. |
 | `db_error` | `rewrite` | The database refused or did not finish the statement; `sqlstate` (Postgres and MySQL only) and `detail`, when present, say why. Fix or simplify the SQL for this DBMS once; if it fails again, tell the user. |
 | `internal_error` | `stop` | The server failed on this query. Tell the user; the operator can read the server log. |
+
+| Cause | Reason | Hint |
+|---|---|---|
+| `not_a_select` | `node_not_allowed` | Only reading is possible: one SELECT, WITH ... SELECT, UNION, INTERSECT or EXCEPT. If the user asked to change data or settings, tell them this connection cannot do it. |
+| `row_limit` | `node_not_allowed` | LIMIT, OFFSET and TOP take a plain non-negative whole number. FETCH is not accepted, and on SQLite and MySQL OFFSET needs a LIMIT. Write the number itself. |
+| `unsupported_function` | `node_not_allowed` | A function in the query is not accepted. On open columns these are: COUNT, SUM, AVG, MIN, MAX, LOWER, UPPER, LENGTH, TRIM, SUBSTRING, ROUND, ABS, COALESCE, CAST. Write CASE instead of NULLIF, and a date literal instead of the current date. If these are not enough, tell the user which part cannot be computed here. |
+| `unsupported_syntax` | `node_not_allowed` | Some syntax in the query is not accepted, for example JOIN ... USING, NATURAL JOIN, `\|\|`, %, FILTER, COLLATE, COUNT(DISTINCT a, b) or recursive WITH. Use JOIN ... ON, CASE, plain arithmetic and separate output columns. |
+| `window_function` | `node_not_allowed` | This window function is not accepted. For the first N rows use ORDER BY with LIMIT (TOP on SQL Server). For a share, divide by a scalar subquery that takes the total. For a running total, join the list of periods to the table on an earlier or equal period, GROUP BY the period and SUM the stored column. For a change between two periods, subtract two scalar subqueries. If none of these answers the question, tell the user. |
+| `computed_aggregate` | `node_not_allowed` | The argument of SUM or AVG is what is refused, not the join or the multiplication sign. It must be a stored column or a CASE that gives small whole numbers such as 1 and 0; nothing calculated, not even in a subquery. Accepted: ROUND(SUM(x), 2); SUM(x) * 2; 100.0 * SUM(a) / COUNT(*); SUM(a) - SUM(b) if neither can be NULL; SUM(x) with the condition in WHERE, one scalar subquery per case; b * SUM(a) with GROUP BY b. Otherwise look for a column that stores the figure, or tell the user it cannot be computed here. Do not add rows up yourself. |
+| `ungrouped_column` | `node_not_allowed` | Beside an aggregate or GROUP BY, every selected or sorted column must be in GROUP BY or inside an aggregate; the table's key in GROUP BY may not be enough. Add the column to GROUP BY. For the row that holds a maximum, sort by it and take the first row, or compare with a scalar subquery. |
+| `order_by_expression` | `node_not_allowed` | ORDER BY takes a column, an output alias or position, or one aggregate of a column. Give the expression an alias in SELECT and sort by the alias; with DISTINCT, UNION, INTERSECT or EXCEPT sort by selected columns only. |
+| `star_place` | `node_not_allowed` | `SELECT *` reads base tables only, as it is, and not with positions in ORDER BY or GROUP BY; COUNT(*) is fine. List the columns by name. |
+| `repeated_alias` | `ambiguous_column` | A table alias or a WITH name is used twice in the query. Give each table reference in the whole query, subqueries included, an alias of its own, such as o1 and o2. |

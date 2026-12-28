@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "incognito-sql": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "incognito-sql[mcp]==0.2.0",
+        "incognito-sql",
+        "project"
+      ],
+      "startup_timeout_sec": 600
+    }
+  }
+}

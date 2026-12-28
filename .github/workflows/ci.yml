@@ -24,6 +24,28 @@ jobs:
       - run: uv sync --locked
       - run: uv run poe gate
 
+  pythons:  # `uvx` runs the package on the newest Python it finds, not on the gate's
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run poe test
+
+  windows:  # the printed commands, run by PowerShell and by Git Bash; the rights `check` asks for
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run pytest --no-cov -ra tests/test_shell.py tests/connect tests/check
+
   integration:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

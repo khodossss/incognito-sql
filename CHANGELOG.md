@@ -8,7 +8,75 @@ All notable changes to incognito-sql are listed here. The format follows
 are when the stage was finished. Numbers from the benchmark are in
 [docs/benchmark.md](docs/benchmark.md), not here.
 
-## [Unreleased]
+## [0.2.0] - not released yet
+
+### Added
+
+- A refusal of the query's form names its `cause` (`computed_aggregate`, `window_function`,
+  `ungrouped_column` and others) with a hint for that construct, instead of one text for every
+  `node_not_allowed`. What is accepted and refused has not changed; refusals about personal
+  data, tokens and budgets carry no cause.
+- The server instructions are 3,100 characters instead of 5,600, with the rules of SQL and of
+  refusals first: Claude Code passes on only the first 4,096, and the part about refusals was
+  lost. No text suggests that the agent total rows itself in place of a refused query.
+- The hint of `pii_operation` says that no setting allows a function on an identifier, and
+  when to stop and tell the user.
+
+### Changed
+
+- **The default protection profile is `balanced`, no longer `permissive`.** Under
+  `permissive` a long enough series of allowed queries can rebuild a hidden value. A
+  config that names its profile is not affected. One without `protection` now refuses, on
+  an identifier column, `LIKE`, `<` `>` `<>`, sorting, `MIN` / `MAX` and `length()`, and in any
+  query window functions, `SUM` / `AVG` over an expression and grouping by a key that can
+  hold NULL; set `protection: permissive` to keep them.
+- `serve`, `service` and `check` say when the config names no profile and which one applies.
+  A client hides those lines, so `describe` carries a `protection_note` for the agent to
+  pass on, and the plugin's `setup_status` a `protection_notes`.
+- `init` and `draft_declaration` write the profile into the declaration, so a later change of
+  the default does not move it; so does the declaration `demo` writes.
+- `setup --case own` over an existing config offers the profile the config names. It used to
+  offer the default: Enter turned a `strict` config into `permissive`.
+- `check` finds more of what an agent could do around the server: read the audit log;
+  change, replace or unlock the config, the secrets, the token store, the log or a folder
+  above them; act as an administrator (root, `sudo`, `docker`, Administrators also without
+  elevation, `docker-users`). An installation it called `closed` may now be `convenient`.
+- `check` says what its `closed` is worth: one account, now, and no proof of security; it names
+  what it did not probe. Without `--config` it no longer says `closed`, at best `unknown`: the
+  policy was never looked at.
+
+### Fixed
+
+- A missing database driver is named, with what to do. The plugin brings SQLite alone, and any
+  other database ended in `cannot open the database (ModuleNotFoundError)`. The message now
+  gives the line that installs the driver for this version and keeps the drivers installed
+  before, also after an update, and says to restart the client. `init`, `serve`, `try` and
+  `assess` say it too. See [docs/setup.md](docs/setup.md#database-drivers).
+- The first start of the plugin no longer runs out of the client's time. It downloads the
+  server, which can take longer than the 30 seconds Claude Code waits, and the tools were
+  then missing for the whole session. In Claude Code the plugin now answers at once and
+  starts the server behind it: a call made too early waits, then says that the server is
+  still starting, and a start that failed is tried again by the next call, with no restart.
+  In Codex the plugin allows a first start ten minutes, and the tools appear in the same
+  session once the server is up. The download itself is as long as before, and so is the
+  time to the first real answer. On a computer without Python 3.12 or newer, `uv` downloads
+  Python before the plugin can answer, and that may still take longer than Claude Code waits:
+  the README has a line to run beforehand.
+- `demo` on Windows prints lines that work when pasted: the DSN is quoted in both
+  PowerShell lines, and Git Bash gets lines of its own. After `uvx incognito-sql demo` the
+  next command starts with `uvx` too, as does the `check` that `connect` suggests: a `uvx`
+  run leaves no `incognito-sql` on the `PATH`.
+- Commands printed on Windows quote paths with backslashes, so Git Bash reads them as well.
+  So does a path with an apostrophe (`C:\Users\Jo O'Neil`), now in double quotes.
+- On Python 3.14, a moment written with the hour 24 is no longer bound against an
+  identifier column as midnight of the next day. It is not bound at all, as on 3.12 and 3.13.
+- The Windows steps for the closed service set the task's limits: by default Windows ends a
+  scheduled task after 72 hours and does not start it on battery.
+- `check` on Windows no longer reports a file that another process holds open as closed: it
+  is `in use`, and the verdict `unknown`.
+- The documentation of the audit log says what stays in it as typed: treat it as personal data.
+- The documentation says what the model sees of a table the declaration does not list: its
+  name, its number of columns and its number of rows. It was so before.
 
 ## [0.1.4] - 2026-11-08
 

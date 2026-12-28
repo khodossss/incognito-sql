@@ -4,7 +4,7 @@ from collections.abc import Collection
 
 from sqlglot import exp
 
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.order_keys import is_position, strip_parens
 from incognito_sql.core.sql.shape import branches, unwrap
 
@@ -106,7 +106,7 @@ def _outer_key(
     else:
         index = next((i for i, p in enumerate(first.expressions) if p.unalias() == key), -1)
     if not 0 <= index < len(names):
-        raise Rejection(Reason.NODE_NOT_ALLOWED)
+        raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.ORDER_BY_EXPRESSION)
     return exp.Ordered(
         this=_column(alias, names[index]),
         desc=ordered.args.get("desc"),

@@ -3,12 +3,14 @@
 Every row is invented; nothing comes from a live system.
 """
 
+import shlex
 import sqlite3
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from incognito_sql import shell
+from incognito_sql.connect.release import program
 
 if TYPE_CHECKING:
     import argparse
@@ -29,6 +31,7 @@ INSERT INTO orders VALUES
 _DECLARATION = """# The demo shop: names and e-mails reach the model as tokens, cities as they are.
 dsn_env: {dsn_env}
 dialect: sqlite
+protection: balanced
 columns:
   customers:
     id: open
@@ -80,22 +83,25 @@ def run_demo(folder: Path) -> int:
     dsn = f"sqlite:///{database.resolve().as_posix()}"
     sys.stdout.write(
         f"Wrote {database} (invented customers and orders) and its declaration {config}.\n"
-        "Next: set the DSN where your MCP client starts, then print the client's entry:\n"
-        f"{_setting(dsn)}"
-        f"  incognito-sql connect claude-code --config {shell.quote(str(config.resolve()))}\n"
-        "Then ask your agent who spent the most: names come back as links, not values.\n"
+        "Next, set the DSN and print the entry of your MCP client (here Claude Code).\n"
+        f"{_next(dsn, str(config.resolve()))}"
+        "Run what it prints, start the client from the same terminal, and ask who spent the\n"
+        "most: names come back as links, not values.\n"
     )
     return 0
 
 
-def _setting(dsn: str) -> str:
-    """Return the lines that set the DSN's variable in the operator's shell."""
+def _next(dsn: str, config: str) -> str:
+    """Return the lines to paste, under the name of the shell that takes them."""
+    connect = [*program(), "connect", "claude-code", "--config", config]
+    posix = f"  export {DSN_ENV}={shlex.quote(dsn)}\n  {shlex.join(connect)}\n"
     if not shell.WINDOWS:
-        return f"  export {DSN_ENV}={shell.quote(dsn)}\n"
-    value = shell.powershell(dsn)
+        return f"In your shell:\n{posix}"
+    value = shell.literal(dsn)
     return (
-        f"  $env:{DSN_ENV} = {value}\n"
-        "  # only this window sees it; for a client started from the Start menu, set it for\n"
-        "  # your user and restart the client:\n"
+        f"In PowerShell:\n  $env:{DSN_ENV} = {value}\n  {shell.join(connect)}\n"
+        f"Or in Git Bash:\n{posix}"
+        "Only that terminal sees the variable. For a client started from elsewhere, set it for\n"
+        "your user in PowerShell and restart the client; it stays until you remove it:\n"
         f"  [Environment]::SetEnvironmentVariable('{DSN_ENV}', {value}, 'User')\n"
     )

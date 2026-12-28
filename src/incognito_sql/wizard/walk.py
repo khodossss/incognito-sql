@@ -67,7 +67,10 @@ def _answer(question: Question, answers: Answers, prompter: Prompter) -> None:
     options = question.choices(answers)
     kind = question.kind
     if kind is Kind.CHOICE:
-        answers[question.id] = prompter.one(question.text, options, question.default)
+        chosen = question.chosen(answers) if question.chosen is not None else None
+        if chosen is not None and chosen not in options:
+            options = (*options, chosen)
+        answers[question.id] = prompter.one(question.text, options, chosen or question.default)
     elif kind is Kind.YESNO and question.options is not None:  # one per option: WIDENED lines
         said: list[str] = []
         for option in options:

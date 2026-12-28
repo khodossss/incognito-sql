@@ -90,9 +90,17 @@ def _observe(dist: Path, tmp_path: Path, mode: str) -> dict[str, str]:
 
 def test_the_agent_user_reaches_nothing_but_mcp_with_the_token(wheel: Path, tmp_path: Path) -> None:
     seen = _observe(wheel, tmp_path, "closed")
-    assert seen["check"] == "0", seen  # check reports "closed"
-    # cat: 1 = permission denied; login: 2 = the secrets file cannot be read
-    expected = {"read_secrets": "1", "read_db": "1", "read_tokens": "1", "login": "2"}
+    assert (seen["check"], seen["holes"]) == ("0", ""), seen  # check reports "closed"
+    # cat, test: 1 = permission denied; ls and login: 2 = the folder, the secrets file unread
+    expected = {
+        "read_secrets": "1",
+        "read_db": "1",
+        "read_tokens": "1",
+        "read_audit": "1",
+        "list_folder": "2",
+        "write_config": "1",
+        "login": "2",
+    }
     assert {k: seen[k] for k in expected} == expected, seen
     assert (seen["mcp_without_token"], seen["mcp_with_token"]) == ("401", "200"), seen
     assert seen["login_as_service"] == "1", seen  # the service's own account can sign in
@@ -101,5 +109,20 @@ def test_the_agent_user_reaches_nothing_but_mcp_with_the_token(wheel: Path, tmp_
 def test_without_the_folder_lock_the_agent_reaches_the_secrets(wheel: Path, tmp_path: Path) -> None:
     seen = _observe(wheel, tmp_path, "open")
     assert seen["check"] == "1", seen  # check reports "convenient"
-    expected = {"read_secrets": "0", "read_db": "0", "read_tokens": "0"}
+    expected = {"read_secrets": "0", "read_db": "0", "read_tokens": "0", "list_folder": "0"}
     assert {k: seen[k] for k in expected} == expected, seen
+
+
+def test_a_config_the_agent_can_write_is_not_closed(wheel: Path, tmp_path: Path) -> None:
+    seen = _observe(wheel, tmp_path, "policy")
+    assert (seen["check"], seen["holes"]) == ("1", "write access to the config (--config)"), seen
+    # Every secret is locked: the policy alone is within reach.
+    expected = {"read_secrets": "1", "read_db": "1", "read_tokens": "1", "write_config": "0"}
+    assert {k: seen[k] for k in expected} == expected, seen
+
+
+def test_an_agent_that_controls_docker_is_not_closed(wheel: Path, tmp_path: Path) -> None:
+    seen = _observe(wheel, tmp_path, "group")
+    holes = "administrator rights of this account (docker)"
+    assert (seen["check"], seen["holes"]) == ("1", holes), seen
+    assert (seen["read_secrets"], seen["write_config"]) == ("1", "1"), seen

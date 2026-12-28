@@ -3,10 +3,11 @@
     "incognito-sql": {
       "command": "uvx",
       "args": [
-        "--from",
-        "incognito-sql[mcp]==0.1.4",
-        "incognito-sql",
-        "project"
+        "--python",
+        ">=3.12",
+        "python",
+        "-I",
+        "${CLAUDE_PLUGIN_ROOT}/launch.py"
       ]
     }
   }

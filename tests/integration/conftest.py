@@ -22,6 +22,7 @@ KEY = bytes(range(32))
 CONFIG = """
 dsn_env: INCOGNITO_TEST_DSN
 dialect: {dialect}
+protection: permissive
 columns:
   people: {{id: open, full_name: identifier, city: quasi, bio: free_text, phone: identifier}}
   orders: {{id: open, person_id: open, customer_name: identifier, amount: open}}

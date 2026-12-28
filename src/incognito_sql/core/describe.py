@@ -2,6 +2,7 @@
 
 from incognito_sql.core.config import ColumnClass, Declaration, column_class, column_operations
 from incognito_sql.core.config.protection import resolve
+from incognito_sql.core.config.report import model_note
 from incognito_sql.core.display import entity_keys
 from incognito_sql.core.sql.catalog import Catalog
 from incognito_sql.core.sql.expand import VISIBLE
@@ -24,7 +25,8 @@ def describe(decl: Declaration, catalog: Catalog) -> dict[str, object]:
     person's card by it. ``identifier_operations`` lists what may be done with an
     identifier column; a table lists its own for a column whose profile differs.
     ``hidden_in_some_rows`` names the columns a row rule makes NULL in some rows (``*``:
-    some rows are left out); the condition is not told.
+    some rows are left out); the condition is not told. ``protection_note`` is there when the
+    declaration names no profile.
     """
     default = resolve(decl.protection, decl.protections)
     person_keys = dict(entity_keys(decl, catalog))
@@ -50,11 +52,15 @@ def describe(decl: Declaration, catalog: Catalog) -> dict[str, object]:
         masked = _masked(decl, table)
         if masked:
             tables[table]["hidden_in_some_rows"] = masked
-    return {
+    view: dict[str, object] = {
         "dbms": DBMS.get(decl.dialect, decl.dialect),
         "identifier_operations": sorted(default),
         "tables": tables,
     }
+    note = model_note(decl)
+    if note is not None:
+        view["protection_note"] = note
+    return view
 
 
 def _masked(decl: Declaration, table: str) -> list[str]:

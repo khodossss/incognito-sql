@@ -48,7 +48,7 @@ def watch(built: Built) -> Watch:
 @pytest.fixture(scope="session")
 def runs(world: World, world_db: Path) -> Iterator[dict[str, Run]]:
     dsn = f"sqlite:///{world_db.as_posix()}"
-    opened = open_runs(world_db.parent, world, "sqlite", dsn, profiles=("permissive",))
+    opened = open_runs(world_db.parent, world, "sqlite", dsn, profiles=("balanced", "permissive"))
     yield opened
     for run in opened.values():
         run.gateway.close()

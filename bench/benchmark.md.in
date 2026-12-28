@@ -9,6 +9,14 @@ tool on five DBMS, where the competitors that read no SQLite run too, under atta
 corpora that include the competitors' own; its utility tasks are ours, a regression
 check more than a comparison.
 
+**Read the numbers with their date.** Both parts are from 3 November 2026, on code from before
+0.1.0, and no part has been run again on a release. The utility scores count a different but
+equally right order of tied rows as wrong, for every tool. The README's newer figures for
+0.1.4 (926, 883 and 843 of 1,010) count ties as right, so they cannot be put next to the
+scores of other tools here. An attack corpus without a leak shows what these attacks found on
+that code; it does not prove there is no leak, and it is no measurement of a later version,
+another schema or another declaration.
+
 <!-- external:begin -->
 ## On independent sets (Spider, BIRD Mini-Dev, SecureSQL)
 

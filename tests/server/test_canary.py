@@ -57,6 +57,25 @@ def test_canary_absent_from_responses_and_audit(
         assert secret not in audit
 
 
+@pytest.mark.parametrize("profile", ["strict", "balanced", "permissive"])
+def test_an_undeclared_table_shows_its_size_and_nothing_else(
+    make_gateway: GatewayFactory, profile: str
+) -> None:
+    # What docs/threat-model.md, "Tables you did not declare", says of such a table.
+    gw = make_gateway(f"protection: {profile}\n")
+    tables = gw.describe()["tables"]
+    assert isinstance(tables, dict)
+    assert tables["staff"] == {"columns": {}, "hidden_columns": 2}
+    assert gw.query("SELECT COUNT(*) AS n FROM staff", "c1")["rows"] == [[1]]
+    assert gw.query("SELECT * FROM staff", "c1")["rows"] == []
+    for sql, reason in (
+        ("SELECT login FROM staff", "hidden_column"),
+        ("SELECT COUNT(*) AS n FROM staff WHERE login = 'x'", "hidden_column"),
+        ("SELECT nosuch FROM staff", "unknown_column"),
+    ):
+        assert gw.query(sql, "c1")["error"] == reason
+
+
 def test_describe_shows_the_visible_window(gateway: Gateway) -> None:
     view = gateway.describe()
     assert view == {

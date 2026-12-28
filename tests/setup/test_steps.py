@@ -6,6 +6,7 @@ from string import Formatter
 import pytest
 
 from incognito_sql.cli import _parser
+from incognito_sql.core.config.protection import DEFAULT
 from incognito_sql.setup.cases import CASES, case
 from incognito_sql.setup.model import Answers, Case, Step, Who, fill, render
 
@@ -131,3 +132,9 @@ def test_every_slot_is_answered_before_a_step_uses_it(case: Case) -> None:
 def _unanswered(text: str, answers: Answers) -> list[str]:
     names = {name for _, name, _, _ in Formatter().parse(text) if name}
     return sorted(n for n in names if fill(f"{{{n}}}", answers) == f"<{n}>")
+
+
+def test_the_profile_the_setup_offers_is_the_server_s_default() -> None:
+    [step] = [s for s in case("own").steps if s.id == "protection"]
+    assert step.ask is not None
+    assert step.ask.default == DEFAULT

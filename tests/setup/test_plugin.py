@@ -8,13 +8,13 @@ from incognito_sql.setup.plugin import files, plugin_text, write
 
 REPO = Path(__file__).parents[2]
 RELEASE = version("incognito-sql")
+REGENERATE = "`uv run python -m incognito_sql.setup.plugin` and commit what it writes"
 
 
 def test_the_repository_holds_the_plugin_of_this_version() -> None:
     for path, content in files(RELEASE).items():
         written = (REPO / path).read_text(encoding="utf-8")
-        # Stale after a version change: run `uv run python -m incognito_sql.setup.plugin`.
-        assert written == content, path
+        assert written == content, f"{path} is stale: run {REGENERATE}"
 
 
 def test_both_clients_find_the_plugin_and_its_pinned_skill() -> None:
@@ -29,12 +29,17 @@ def test_both_clients_find_the_plugin_and_its_pinned_skill() -> None:
 
 def test_the_plugin_starts_this_release_s_project_server_in_both_clients() -> None:
     made = files("9.9.9")
-    entry = json.loads(made["plugin/.mcp.json"])["mcpServers"]["incognito-sql"]
-    assert entry == {
-        "command": "uvx",
-        "args": ["--from", "incognito-sql[mcp]==9.9.9", "incognito-sql", "project"],
-    }
-    assert json.loads(made["plugin/.codex-plugin/plugin.json"])["mcpServers"] == "./.mcp.json"
+    server = ["--from", "incognito-sql[mcp]==9.9.9", "incognito-sql", "project"]
+    claude = json.loads(made["plugin/.mcp.json"])["mcpServers"]["incognito-sql"]
+    assert claude["command"] == "uvx"
+    assert claude["args"][-1] == "${CLAUDE_PLUGIN_ROOT}/launch.py"
+    assert "--from" not in claude["args"]  # nothing to download before the client is answered
+    assert json.loads(made["plugin/launch.json"])["command"] == ["uvx", *server]
+    manifest = json.loads(made["plugin/.codex-plugin/plugin.json"])
+    assert manifest["mcpServers"] == "./codex.mcp.json"
+    codex = json.loads(made["plugin/codex.mcp.json"])["mcpServers"]["incognito-sql"]
+    assert (codex["command"], codex["args"]) == ("uvx", server)
+    assert codex["startup_timeout_sec"] >= 300  # a first start is longer than Codex waits
     skill = made["plugin/skills/incognito-sql/SKILL.md"]
     assert "setup_status" in skill
     assert "Never work around it" in skill  # a refusal is said, not bypassed

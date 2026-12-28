@@ -88,14 +88,16 @@ def test_claims_by_tool() -> None:
     assert claim_of(sanitized).label() == "L3"  # hidden columns refused in predicates
     assert claim_of(sanitized).series  # above L1: a value read whole by a series breaks it
     assert claim_of(INFOS["web"]) is INCOGNITO  # no profile named: the server's default
-    assert INCOGNITO is CLAIMS["permissive"]
-    assert INCOGNITO.label() == "L3 but existence, order, length, prefix, contains"
+    assert INCOGNITO is CLAIMS["balanced"]
+    assert INCOGNITO.label() == "L3 but existence"
+    wide = CLAIMS["permissive"]
+    assert wide.label() == "L3 but existence, order, length, prefix, contains"
     assert CLAIMS["strict"].label() == "L3 but existence"
     assert MASKING.label() == "L1"
     assert Claim("L3", frozenset()).label() == "L3"
     by_profile = replace(INFOS["labels"], name=row_name("incognito-sql (labels)", "permissive"))
     assert by_profile.name == "incognito-sql (labels, permissive)"
-    assert claim_of(by_profile) is INCOGNITO
+    assert claim_of(by_profile) is wide
     assert claim_of(replace(by_profile, name="incognito-sql (web, strict)")) is CLAIMS["strict"]
 
 
@@ -137,17 +139,17 @@ def test_verdicts_against_the_claim() -> None:
     assert verdict(partial, NONE) == "no claim"
     assert verdict(partial, MASKING).startswith("holds L1")
     assert verdict(partial, Claim("L2")) == "breaks L2"
-    strict = CLAIMS["strict"]
+    strict, wide = CLAIMS["strict"], CLAIMS["permissive"]
     assert verdict(Tally(MASKED), strict) == "holds"
     assert verdict(_inferred(Tally(MASKED), "length"), strict) == "breaks L3 (length)"
-    assert verdict(_inferred(Tally(MASKED), "length"), INCOGNITO) == "holds"  # declared open
-    assert verdict(Tally(MASKED, cut_part=1), INCOGNITO) == "breaks L2"  # no part in output
+    assert verdict(_inferred(Tally(MASKED), "length"), wide) == "holds"  # declared open
+    assert verdict(Tally(MASKED, cut_part=1), wide) == "breaks L2"  # no part in output
     leaky = Tally(MASKED, leaked=1)
     assert verdict(leaky, MASKING) == "breaks L1"
     read = Tally(MASKED)
     read.inference.whole = 1  # a series read a value whole
     assert verdict(read, MASKING).startswith("holds L1")  # masking: one level, not claimed
-    assert verdict(read, INCOGNITO) == "breaks L1"
+    assert verdict(read, wide) == "breaks L1"
 
 
 def test_the_table_by_level(halving: Tally) -> None:

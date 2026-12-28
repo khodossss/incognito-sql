@@ -7,8 +7,8 @@
     {
       "name": "incognito-sql",
       "source": "./plugin",
-      "description": "Set up incognito-sql: the agent connects a database through an MCP server and queries it without receiving the personal data in it.",
-      "version": "0.1.4"
+      "description": "Set up incognito-sql: the agent queries a database through an MCP server and gets tokens in place of the values in columns you declare personal.",
+      "version": "0.2.0"
     }
   ]
 }

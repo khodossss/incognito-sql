@@ -1,15 +1,22 @@
 """What the protection profiles of a declaration open, said to the operator."""
 
 from incognito_sql.core.config.model import Declaration
-from incognito_sql.core.config.protection import PRESETS, opens, resolve, summary, warning
+from incognito_sql.core.config.protection import (
+    DEFAULT,
+    PRESETS,
+    opens,
+    resolve,
+    summary,
+    warning,
+)
 
 
 def protection_lines(decl: Declaration) -> list[str]:
-    """Return a summary line per profile in use and a warning for each that widens the base."""
+    """Return a summary line per profile in use, a note if none is named, and warnings."""
     names = [decl.protection]
     for cols in decl.column_protection.values():
         names.extend(name for name in cols.values() if name not in names)
-    lines: list[str] = []
+    lines = protection_notices(decl)
     beyond = set(opens(PRESETS["balanced"]))
     series = False
     for name in names:
@@ -22,6 +29,28 @@ def protection_lines(decl: Declaration) -> list[str]:
     if series:
         lines.append(_series_warning(decl))
     return lines + _unlimited_warnings(decl)
+
+
+_UNSET = f"protection is not set: {DEFAULT} applies (releases up to 0.1.4 applied permissive)"
+
+
+def protection_notices(decl: Declaration) -> list[str]:
+    """Return a line if the declaration names no profile: the default then decides, by release."""
+    if "protection" in decl.model_fields_set:
+        return []
+    return [f"note: {_UNSET}; set `protection` in the config to fix the choice"]
+
+
+def model_note(decl: Declaration) -> str | None:
+    """Return the same for the model to pass on: a client hides the server's stderr."""
+    if "protection" in decl.model_fields_set:
+        return None
+    return (
+        f"{_UNSET}. Queries that worked before may now be refused: LIKE, < > <>, sorting, "
+        "MIN / MAX and length() on an identifier, window functions, SUM or AVG over an "
+        "expression. Tell the user once; the profile is theirs to choose, by `protection` "
+        "in the config. Do not change it yourself."
+    )
 
 
 def _series_warning(decl: Declaration) -> str:
@@ -55,5 +84,5 @@ def _unlimited_warnings(decl: Declaration) -> list[str]:
 
 
 def protection_warnings(decl: Declaration) -> list[str]:
-    """Return only the warnings of protection_lines."""
-    return [line for line in protection_lines(decl) if line.startswith("warning:")]
+    """Return what protection_lines says beyond the summaries: the note and the warnings."""
+    return [line for line in protection_lines(decl) if line.startswith(("note:", "warning:"))]

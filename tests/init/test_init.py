@@ -7,6 +7,7 @@ import pytest
 
 from incognito_sql.cli import main
 from incognito_sql.core.config import Declaration, load_declaration
+from incognito_sql.core.config.protection import DEFAULT
 from incognito_sql.core.sql.catalog import Catalog
 from incognito_sql.init.hints import NAME_HINTS, name_hint
 from incognito_sql.init.report import contradictions
@@ -69,6 +70,8 @@ def test_scaffold_loads_and_hides_everything(tmp_path: Path) -> None:
     path.write_text(text, encoding="utf-8")
     decl = load_declaration(path)
     assert (decl.dsn_env, decl.dialect) == (ENV, "sqlite")
+    assert "protection" in decl.model_fields_set  # a later default does not move it
+    assert decl.protection == DEFAULT
     assert all(not cols for cols in decl.columns.values())
     assert set(decl.columns) == {"people", "chats"}
     assert '  #   "full_name": identifier  # PII?: name hint "name"' in text

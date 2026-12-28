@@ -87,3 +87,15 @@ def test_an_unreadable_declaration_is_a_usage_error(
     old, _ = _files(tmp_path, BASE)
     assert main(["diff", old, str(tmp_path / "missing.yaml")]) == 2
     assert "cannot read" in capsys.readouterr().err
+
+
+def test_a_profile_left_out_reads_as_the_default(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    unset = BASE.replace("protection: strict\n", "")
+    assert unset != BASE
+    named = BASE.replace("protection: strict", "protection: balanced")
+    assert main(["diff", *_files(tmp_path, named, old=unset), "--ci"]) == 0
+    assert _report(capsys) == ["0 changes, 0 widened"]
+    wider = BASE.replace("protection: strict", "protection: permissive")
+    assert main(["diff", *_files(tmp_path, wider, old=unset), "--ci"]) == 1

@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING, TextIO
 from incognito_sql.core.config import Declaration, load_declaration
 from incognito_sql.core.db import make_engine
 from incognito_sql.core.sql.catalog import Catalog, reflect
+from incognito_sql.drivers import driver_problem
 from incognito_sql.envfile import EnvFileError, load_env_file
-from incognito_sql.mcp.refusals import GUIDE
+from incognito_sql.mcp.refusals import guidance
 from incognito_sql.problems import quiet_problem
 from incognito_sql.trial.verdict import Verdict, verdict
 
@@ -68,7 +69,7 @@ def _opened(config: Path, env_file: Path | None) -> tuple[Declaration, Catalog]:
     try:
         return decl, _schema(dsn, decl.dialect)
     except Exception as exc:  # noqa: BLE001 -- driver text may quote the DSN
-        msg = f"cannot read the schema ({type(exc).__name__})"
+        msg = driver_problem(exc) or f"cannot read the schema ({type(exc).__name__})"
         raise _NotTried(msg) from None
 
 
@@ -83,10 +84,12 @@ def report(found: Verdict, out: TextIO | None = None) -> None:
     elif found.error is None:
         out.write("verdict: answered\n")
     else:
-        retry, hint = GUIDE.get(found.error, (None, None))
+        retry, hint = guidance(found.error, found.cause) or (None, None)
         out.write(
             f"verdict: refused: {found.error}" + (f" (retry: {retry})" if retry else "") + "\n"
         )
+        if found.cause:
+            out.write(f"cause: {found.cause}\n")
         if hint:
             out.write(f"hint: {hint}\n")
     if found.reads:

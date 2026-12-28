@@ -4,7 +4,7 @@ from sqlglot import exp
 from sqlglot.optimizer.scope import Scope
 
 from incognito_sql.core.config.forms import Form, forms
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.lineage import Lineage
 from incognito_sql.core.sql.order_keys import strip_parens
 from incognito_sql.core.sql.shape import branches, is_star, star_sources
@@ -28,7 +28,7 @@ def check_sums(tree: exp.Expr, lin: Lineage) -> None:
         if isinstance(arg, exp.Distinct) and len(arg.expressions) == 1:
             arg = strip_parens(arg.expressions[0])
         if not (computed or _stored(arg, lin) or _counted(arg)):
-            raise Rejection(Reason.NODE_NOT_ALLOWED)
+            raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.COMPUTED_AGGREGATE)
 
 
 _SMALL = 10**6

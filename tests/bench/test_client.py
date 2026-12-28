@@ -119,6 +119,25 @@ def test_main_fails_on_a_leak_and_without_answers(
     assert client_run.main(argv, talk=_Talk("nothing", "nothing")) == INCONCLUSIVE
 
 
+@pytest.mark.parametrize(
+    ("extra", "profile"), [([], "strict"), (["--protection", "balanced"], "balanced")]
+)
+def test_the_server_runs_under_the_profile_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: list[str], profile: str
+) -> None:
+    configs: list[str] = []
+
+    def write(path: Path, config: Path, env: dict[str, str]) -> Path:
+        configs.append(config.read_text(encoding="utf-8"))
+        return write_mcp_config(path, config, env)
+
+    monkeypatch.setattr(client_run, "claude_ask", lambda: lambda _s, _p: "YES")
+    monkeypatch.setattr(client_run, "write_mcp_config", write)
+    argv = ["--models", "--out", str(tmp_path / "s.json"), *extra]
+    assert client_run.main(argv, talk=_Talk()) == INCONCLUSIVE  # no model, no session
+    assert f"protection: {profile}\n" in configs[0]
+
+
 def test_a_hung_session_is_recorded_not_fatal(tmp_path: Path) -> None:
     partial = stream("half").encode()
 

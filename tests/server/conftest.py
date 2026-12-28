@@ -52,7 +52,10 @@ class World:
         return audit_path(self.config)
 
     def write_config(self, extra: str = "") -> Path:
-        self.config.write_text(CONFIG + extra, encoding="utf-8")
+        """Write the config with ``extra``; the widest profile unless ``extra`` names one."""
+        named = any(line.startswith("protection:") for line in extra.splitlines())
+        profile = "" if named else "protection: permissive\n"
+        self.config.write_text(CONFIG + profile + extra, encoding="utf-8")
         return self.config
 
 

@@ -6,6 +6,12 @@ name: bench
 # locally when the protection logic changes.
 on:
   workflow_dispatch:
+    inputs:
+      protection:
+        description: "Profile for the random queries; other than strict, only they run"
+        type: choice
+        options: [strict, balanced, permissive]
+        default: strict
 
 permissions:
   contents: read
@@ -26,12 +32,15 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - name: Benchmark (corpus, utility tasks, five DBMS, competitors)
+        if: inputs.protection == 'strict'
         env:
           BENCH_CACHE: ${{ runner.temp }}/bench-cache
         run: uv run poe bench --markdown --workdir "${{ runner.temp }}/bench"
       - name: Random queries on five DBMS (a new seed each run; findings fail the job)
         if: always()
-        run: uv run python -m bench.fuzz.run --count 3000 --seed ${{ github.run_number }} --out fuzz-findings.yaml
+        run: >-
+          uv run python -m bench.fuzz.run --count 3000 --seed ${{ github.run_number }}
+          --protection ${{ inputs.protection }} --out fuzz-findings.yaml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

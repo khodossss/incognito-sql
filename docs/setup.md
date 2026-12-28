@@ -9,9 +9,12 @@ two commands that follow: the DSN variable to set and `connect` for your client.
 uvx incognito-sql==<version> demo ./demo
 ```
 
-Then ask your agent who spent the most: the names come back as links. On Windows it prints
-PowerShell lines, and the one that sets the variable for your user: a client started
-from the Start menu does not see a `$env:` variable set in a terminal window.
+Paste them, run what `connect` prints, start the client from the same terminal and ask who
+spent the most: the names come back as links. On Windows it also prints a line that sets
+the variable for your user: a client started from the Start menu does not see one set in a
+terminal window.
+
+On Windows it prints the lines for PowerShell and for Git Bash.
 
 ## Let your agent set it up
 
@@ -29,9 +32,63 @@ codex plugin add incognito-sql@incognito-sql
 Then, in a project, ask the agent: "connect my database through incognito-sql", or "show
 me incognito-sql on the demo". It sets the project up through the server's tools
 (`setup_status`, `create_demo`, `draft_declaration`, `open_cards`), goes through the
-columns with you, and queries with `describe` and `query`; nothing needs a restart. The
-setup lives in the project's `.incognito-sql/` folder. A password is the one step that
-is yours: the agent prints the `secret` command and you run it in your own terminal.
+columns with you, and queries with `describe` and `query`. The
+setup lives in the project's `.incognito-sql/` folder. Two steps are yours, in your own
+terminal: a password, for which the agent prints the `secret` command, and the
+[driver](#database-drivers) of any database but SQLite. Only the driver needs a restart of
+the client.
+
+### Database drivers
+
+The plugin starts the server with SQLite only, so that the first start stays small. The other
+databases need a driver, and you install it: the server never does it by itself.
+
+| Database | Driver | Name in the brackets |
+|---|---|---|
+| SQLite | none needed | |
+| PostgreSQL | psycopg | `postgres` |
+| MySQL | PyMySQL | `mysql` |
+| SQL Server | pymssql | `mssql` |
+| DuckDB | duckdb, duckdb-engine | `duckdb` |
+
+When a driver is missing, the agent shows the line to run, with your version and your drivers
+filled in. In Claude Code and Codex alike:
+
+1. **Run the line** in your own terminal. It is the same in PowerShell, bash and zsh:
+
+   ```sh
+   uv tool install "incognito-sql[mcp,postgres]==<version>"
+   ```
+
+   `<version>` is the plugin's version, and the plugin uses this installation only if the
+   two are equal.
+2. **Close the client and start it again.** The running server does not see the new driver.
+3. **Check:** `uv tool list --show-extras` shows `incognito-sql v<version> [extras: mcp,
+   postgres]`. Then ask the agent to go on; `setup_status` answers `"ready": true` once the
+   declaration is written.
+
+**Several databases: name every driver in one line.** Each `uv tool install` replaces the
+set before it, so a line with `mysql` alone removes `postgres`:
+
+```sh
+uv tool install "incognito-sql[mcp,postgres,mysql]==<version>"
+```
+
+The line the agent shows already holds the drivers you installed this way before.
+
+**After an update of the plugin, install the drivers again.** The new version does not use the
+old installation. The agent then shows the line for the new version, with the same drivers.
+
+| What you see | What to do |
+|---|---|
+| `failed to remove file …`, `being used by another process` (Windows) | close every client that runs incognito-sql, then run the line again; the earlier installation is still whole |
+| `… is not on your PATH` | nothing: the plugin does not need it there |
+| the driver is installed, but the connection string begins with something else | set it again with `secret`, beginning as in the [list below](#install) |
+
+An installation by `pip` takes a driver the usual way, and keeps the ones it has:
+`pip install "incognito-sql[postgres]==<version>"`.
+
+### Without the plugin
 
 OpenCode takes the skill alone: `uvx incognito-sql==<version> skill opencode`
 (`skill claude-code` and `skill codex` do the same without a plugin), and the setup
@@ -156,7 +213,8 @@ holds the secrets, and the client connects to `http://127.0.0.1:8766/mcp` with a
 (`incognito-sql connect <client> --url http://127.0.0.1:8766/mcp` prints that entry, the
 token read from `INCOGNITO_SQL_MCP_TOKEN` or the variable `--token-env` names).
 [docs/deployment.md](deployment.md) sets it up for each place the database can live,
-and `incognito-sql check`, run as the agent's account, tells which profile you have.
+and `incognito-sql check`, run as the agent's account, looks for ways around it
+([what its answer does not mean](deployment.md#what-closed-does-not-mean)).
 
 **5. Sign in to the cards.** `serve` starts the cards when their port is free. With the
 DSN variable set, `incognito-sql login --config shop.yaml` signs you in through the browser
@@ -168,3 +226,36 @@ budget) and `<name>.audit.jsonl`. `serve`, `service`, `web`, `login` and `init` 
 `--env-file`, a file of `KEY=VALUE` lines for variables the environment does not set
 (`check` only probes it). The card session is a browser cookie: an agent running as your
 browser's OS account can take it over; see [docs/deployment.md](deployment.md).
+
+## Stop and remove
+
+**Stop.** With the plugin, or an entry from `connect`, the client starts the server and
+the server ends with it, cards included: links open again, on the same sign-in, once the
+client is back. To keep the plugin but not run it: `claude plugin disable
+incognito-sql@incognito-sql`. A server you started yourself (`service`, `web`) stops with
+Ctrl+C or by its OS service.
+
+**Remove the plugin:**
+
+```sh
+claude plugin uninstall incognito-sql@incognito-sql
+claude plugin marketplace remove incognito-sql
+codex plugin remove incognito-sql@incognito-sql
+codex plugin marketplace remove incognito-sql
+```
+
+If you installed a [database driver](#database-drivers) for it: `uv tool uninstall incognito-sql`.
+
+An entry added by hand goes the way it came: `claude mcp remove <name>`, or its block in the
+client's settings file.
+
+**What stays, until you delete it:**
+
+| What | Where |
+|---|---|
+| declaration, tokens (encrypted values), audit log, the demo | the project's `.incognito-sql/` folder; without the plugin, next to the declaration |
+| the value key, one for all your projects | the OS keyring, service `incognito-sql`, user `value-key`: `uvx keyring del incognito-sql value-key`. After that no project's existing links and cards open |
+| a DSN kept by `secret` or `env` | on Windows, your user's environment variables; elsewhere `~/.config/incognito-sql/` or the file you named |
+| downloaded packages | `uv cache clean incognito-sql` |
+
+Your database is not changed by any of this: the server runs only checked `SELECT` queries.

@@ -2,7 +2,7 @@
 
 from sqlglot import exp
 
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.shape import branches, is_star
 
 _VALUE_AGGREGATES = (exp.Sum, exp.Avg, exp.Min, exp.Max)
@@ -29,11 +29,12 @@ def check_order_keys(tree: exp.Expr, *, allow_rewrite: bool = False) -> None:
         order = ordered.parent
         if is_position(key) and not _has_star(order.parent if order is not None else None):
             continue
-        raise Rejection(Reason.NODE_NOT_ALLOWED)
+        cause = Cause.STAR_PLACE if is_position(key) else Cause.ORDER_BY_EXPRESSION
+        raise Rejection(Reason.NODE_NOT_ALLOWED, cause=cause)
     for group in tree.find_all(exp.Group):
         keys = [strip_parens(k) for k in group.expressions]
         if any(isinstance(k, exp.Literal) for k in keys) and _has_star(group.parent):
-            raise Rejection(Reason.NODE_NOT_ALLOWED)
+            raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.STAR_PLACE)
 
 
 def is_tiebreak(node: exp.Expr) -> bool:

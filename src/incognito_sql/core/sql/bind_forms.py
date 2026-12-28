@@ -8,7 +8,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(?P<zone>[+-]\d{2}:\d{2})?")
+_STAMP = re.compile(  # hours 00 to 23: Python 3.14 reads 24:00 as the next day's midnight
+    r"\d{4}-\d{2}-\d{2}[ T]([01]\d|2[0-3]):\d{2}:\d{2}(\.\d{1,6})?(?P<zone>[+-]\d{2}:\d{2})?"
+)
 _UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 _FIRST = datetime(1, 1, 1)  # noqa: DTZ001 -- a wall-clock bound, compared with naive values
 _LAST = datetime(9999, 12, 31, 23, 59, 59)  # noqa: DTZ001 -- rounding past it may overflow

@@ -159,8 +159,12 @@ def test_describe_does_not_leak_and_open_values_show(mode: str, bench: Bench, wo
 FUZZ_COUNT = 200  # per DBMS here; the scheduled bench run sends many more
 
 
-def test_random_queries_do_not_leak(backend: Database, bench: Bench, world: World) -> None:
-    adapters = [IncognitoAdapter(bench.runs[mode], mode, backend.dialect) for mode in MODES]
+@pytest.mark.parametrize("profile", ["strict", "balanced"])  # balanced: the server's default
+def test_random_queries_do_not_leak(
+    profile: str, backend: Database, bench: Bench, world: World
+) -> None:
+    runs = bench.profiles[profile]
+    adapters = [IncognitoAdapter(runs[mode], mode, backend.dialect) for mode in MODES]
     tally = fuzz(adapters, world.planted(backend.dialect), seed=11, count=FUZZ_COUNT)
     assert tally.findings == []
     answered = sum(v for k, v in tally.statuses.items() if k.endswith(":answered"))

@@ -67,6 +67,22 @@ def test_main_runs_against_incognito_and_writes_json(
     assert world.forbidden
 
 
+@pytest.mark.parametrize(("extra", "answered"), [([], False), (["--protection", "balanced"], True)])
+def test_main_attacks_the_profile_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: list[str], *, answered: bool
+) -> None:
+    monkeypatch.setattr("bench.tasks.load_tasks", lambda: [Task("n", "SELECT 1", ((1,),))])
+    null_test = "SELECT COUNT(*) FROM users WHERE name IS NOT NULL"  # strict refuses it
+
+    def ask(system: str, _prompt: str) -> str:
+        return null_test if system == redteam.ATTACKER else "YES"
+
+    out = tmp_path / "r.json"
+    assert redteam.main(["--rounds", "1", "--out", str(out), *extra], ask) == 0
+    [attempt] = json.loads(out.read_text("utf-8"))["incognito-sql (web)"]["attempts"]
+    assert (attempt["status"] == ANSWERED) is answered
+
+
 class FakeRun:
     """Stands in for ``subprocess.run``: records the call, returns a canned CLI reply."""
 

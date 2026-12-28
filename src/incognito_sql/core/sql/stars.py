@@ -2,7 +2,7 @@
 
 from sqlglot import exp
 
-from incognito_sql.core.errors import Reason, Rejection
+from incognito_sql.core.errors import Cause, Reason, Rejection
 from incognito_sql.core.sql.shape import is_star
 
 
@@ -23,4 +23,4 @@ def check_star_places(tree: exp.Expr) -> None:
             and node.arg_key == "this"
         )
         if not (projection or count_all):
-            raise Rejection(Reason.NODE_NOT_ALLOWED)
+            raise Rejection(Reason.NODE_NOT_ALLOWED, cause=Cause.STAR_PLACE)

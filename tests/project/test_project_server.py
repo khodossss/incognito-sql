@@ -60,7 +60,7 @@ def test_the_demo_is_set_up_and_answered_without_a_restart(project: Path) -> Non
     status = _read(tools.status())
     assert status["ready"] is True
     assert status["dsn_found_in"] == dsn.PROJECT
-    assert status["protection"] == "permissive"  # shown, so the agent can name it
+    assert status["protection"] == "balanced"  # shown, so the agent can name it
     assert status["human_sees_more"] is True  # identifier columns: the cards are offered
     assert "offer to sign them in" in str(status["next"])
     sql = (
@@ -142,3 +142,23 @@ def test_a_taken_port_moves_on(tmp_path: Path) -> None:
     assert actions.free_port(place, lambda port: port == first) != first
     with pytest.raises(actions.ActionError):
         actions.free_port(place, lambda _: True)
+
+
+def test_the_status_says_what_the_operator_should_know_of_the_profile(project: Path) -> None:
+    tools, live, _ = _tools(project)
+    tools.create_demo()
+    assert "protection_notes" not in _read(tools.status())  # the demo names its profile
+    config = project / FOLDER / "config.yaml"
+    named = config.read_text(encoding="utf-8")
+    config.write_text(named.replace("protection: balanced\n", ""), encoding="utf-8")
+    [note] = _notes(tools)
+    assert note.startswith("note: protection is not set: balanced applies")
+    config.write_text(named.replace("balanced", "permissive"), encoding="utf-8")
+    assert any(n.startswith("warning: protection permissive") for n in _notes(tools))
+    live.close()
+
+
+def _notes(tools: Tools) -> list[str]:
+    notes = _read(tools.status())["protection_notes"]
+    assert isinstance(notes, list)
+    return notes

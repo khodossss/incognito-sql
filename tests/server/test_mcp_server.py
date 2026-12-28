@@ -69,6 +69,16 @@ def test_instructions_link_rows_to_person_cards_in_any_language(gateway: Gateway
     assert all(c.isascii() for c in text if c.isalpha())
 
 
+def test_the_instructions_fit_what_a_client_passes_on(gateway: Gateway) -> None:
+    # Claude Code 2.1.332 gives the model the first 4096 characters and drops the rest.
+    text = _talk(gateway, [])["instructions"]
+    assert len(text) <= 3500
+    # A client that cuts earlier still passes on how to write the SQL and what a refusal means.
+    order = [text.index(part) for part in ("`describe` first", "Writing SQL", "After a refusal")]
+    assert order == sorted(order)
+    assert text.index("Reading the answer") < 2500
+
+
 def test_tools_answer_with_json(gateway: Gateway) -> None:
     seen = _talk(
         gateway,
