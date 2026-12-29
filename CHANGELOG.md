@@ -80,6 +80,9 @@ are when the stage was finished. Numbers from the benchmark are in
 - The documentation of the audit log says what stays in it as typed: treat it as personal data.
 - The documentation says what the model sees of a table the declaration does not list: its
   name, its number of columns and its number of rows. It was so before.
+- The documentation names a refusal that goes too far, as in earlier releases: on DuckDB and SQL
+  Server, a query over a table with a `hide: "*"` rule gets `hidden_rows` when it compares a
+  text column with a quoted text. See [Row rules](docs/configuration.md#row-rules).
 
 ## [0.1.4] - 2026-11-08
 

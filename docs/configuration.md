@@ -124,8 +124,9 @@ expressions that can fail on some rows (on SQL Server and DuckDB also a text col
 with a number, which they convert row by row) inside `EXISTS`, `IN (SELECT ...)`, a scalar
 subquery or a `WITH` query, unless all that encloses them up to such a boundary aggregates
 everything it reads: such a query may stop at its first matching row
-(`fallible_subquery`). On MySQL and SQL Server, whose default collations compare
-spellings such as `Abc` and `ABC` equal, it refuses `GROUP BY`, `DISTINCT`, `MIN` / `MAX`
+(`fallible_subquery`). On DuckDB and SQL Server a text column met there with a quoted text
+(`o.note = 'a'`) is refused too, more than it has to be. On MySQL and SQL Server, whose
+default collations compare spellings such as `Abc` and `ABC` equal, it refuses `GROUP BY`, `DISTINCT`, `MIN` / `MAX`
 and `UNION` over open text columns, even under `lower()`: which spelling an answer shows
 depends on the scan, and keys, indexes and joins can lead it in an identifier's order
 (`equal_spellings`). And it prints a number one
@@ -196,7 +197,11 @@ hidden cells are NULL to every condition, join and aggregate of the query, not j
 answer. A DBMS may evaluate an expression before the copy drops its rows, so a query that
 reads a table with a `"*"` rule refuses any expression that can fail on some rows
 (arithmetic, a cast), wherever it stands and whichever table it reads (`hidden_rows`);
-`SUM` / `AVG` of a plain column still answer. The condition is one comparison over the
+`SUM` / `AVG` of a plain column still answer. On DuckDB and SQL Server this refuses more than
+it has to: a text column met with a quoted text (`note = 'a'`, `<>`, `<`, `IN`, `BETWEEN`,
+`CASE`, `COALESCE`) also gets `hidden_rows` in such a query, under every profile. Nothing
+leaks; a pattern without wildcards (`note LIKE 'a'`) still answers, and a rule that lists
+columns instead of `"*"` refuses none of these. The condition is one comparison over the
 table's own `open` and `open_quasi` columns (`=`, `<>`, `<`, `>`, `IN`, `BETWEEN`, `LIKE`,
 `IS NULL`, `AND`, `OR`, `NOT`): which rows it names shows in the pattern of NULLs, so it
 may read nothing the model may not see. `describe` names the columns hidden in some rows,
