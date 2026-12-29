@@ -16,6 +16,17 @@ The limits listed under "What it does not protect against" in
 [docs/threat-model.md](docs/threat-model.md) are known. A new
 way to exploit one of them more than it says is in scope.
 
+## The audit log is sensitive
+
+The audit log is stored in plain text and may contain personal data entered directly into
+SQL queries by you or your AI agent. Treat it as sensitive data, and never attach it to a
+report or an issue.
+[Where it is, who can read it, and what to do with old logs](docs/threat-model.md#where-the-log-is-and-who-can-read-it).
+
+That the log holds such text is known and is not a vulnerability by itself. The log being
+readable by a user it was not created for is one, and so is a value from a protected column
+that nobody typed.
+
 ## How to report
 
 E-mail **khodossss@gmail.com** with the subject `incognito-sql security`, or use GitHub's
