@@ -8,7 +8,7 @@ All notable changes to incognito-sql are listed here. The format follows
 are when the stage was finished. Numbers from the benchmark are in
 [docs/benchmark.md](docs/benchmark.md), not here.
 
-## [0.2.0] - not released yet
+## [0.2.0] - 2026-12-29
 
 ### Added
 
