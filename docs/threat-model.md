@@ -145,6 +145,15 @@ literal compared with an open column (`WHERE city = '...'`), a literal or a long
 name or a phone number the model or a human puts there stands in the log in clear. Lock the
 file, name who reads it, and set how long it is kept: the server neither rotates nor deletes it.
 
+`masked`
+lists the columns whose cells were masked as looking personal, with the kind seen
+(`orders.note: email`); the first time a column is masked, a warning on stderr says so and
+how to settle it. `columns` names the base columns the query names (`people.full_name`),
+refused or not; the columns behind a `*` once the query passed the checks. `probes`
+is what the query spent of the probe budget. Start-up
+errors on stderr name the failed step and the exception type, never the DSN or the
+driver's message.
+
 ### Where the log is and who can read it
 
 | Installation | File | Who can read it |
@@ -164,22 +173,14 @@ An update does not clean lines already written, and the server deletes nothing. 
 
 1. Stop the server: close the client, or stop the service.
 2. Check the log first: `incognito-sql audit verify --config <name>.yaml`, as the user the
-   server runs as (with the plugin, `uvx incognito-sql audit verify ...`). Once the file is moved, a new chain begins and this one cannot be checked.
+   server runs as (with the plugin, `uvx incognito-sql audit verify ...`). Once the file is
+   moved, a new chain begins and this one cannot be checked.
 3. Move the file to a place only its reader can open, or delete it if your rules allow. Do not
    edit it: any changed line breaks the chain.
 4. Start the server. It begins a new log.
 
 Copies made earlier, such as backups, stay as they are. Do not send a log to a colleague, a
 model or an issue: quote the `reason` and `outcome` of a line instead.
-
-`masked`
-lists the columns whose cells were masked as looking personal, with the kind seen
-(`orders.note: email`); the first time a column is masked, a warning on stderr says so and
-how to settle it. `columns` names the base columns the query names (`people.full_name`),
-refused or not; the columns behind a `*` once the query passed the checks. `probes`
-is what the query spent of the probe budget. Start-up
-errors on stderr name the failed step and the exception type, never the DSN or the
-driver's message.
 
 ## What your profile holds on your data: `assess`
 
