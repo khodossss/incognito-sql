@@ -90,7 +90,8 @@ The cards show real values: whoever has a session sees what the model does not.
 - [ ] **Treat the log as personal data.** A literal compared with an identifier column is
       logged as a token, but one compared with an open column is logged as typed: a name put
       in `WHERE city = '...'` or `note LIKE '...'` stands there in clear, as do literals in the
-      `SELECT` list and column aliases.
+      `SELECT` list and column aliases. Releases 0.1.0 to 0.2.0 have
+      [one exception](threat-model.md#audit-log) for identifiers too, in a refused query.
 - [ ] Someone is named who reads it, and for how long it is kept. The server neither rotates
       nor deletes it. Archive the log with the service stopped, and verify it first.
 - [ ] A line does not name the profile it was judged under, and `report` shows today's

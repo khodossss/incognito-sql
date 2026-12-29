@@ -135,6 +135,10 @@ token, also when the database refuses it; a query refused before that (an invali
 a limit, the budget) logs `'?'` in place of such a literal and issues no token. A query
 refused by the checks on its columns and operations logs no SQL. Result rows are never logged.
 
+**Known in 0.1.0 to 0.2.0:** one kind of refused query still logs its literals as typed. It
+takes a column name that comes twice, from an identifier behind a `*` and from an open column
+(`SELECT x.id FROM (SELECT c.*, p.name ...) x WHERE x.name = '...'`). No data is returned.
+
 **Treat the log as personal data.** Everything else in the logged SQL stays as typed: a
 literal compared with an open column (`WHERE city = '...'`), a literal or a long number in the
 `SELECT` list or a condition, a column alias, some of them also when the query is refused. A
@@ -149,6 +153,34 @@ refused or not; the columns behind a `*` once the query passed the checks. `prob
 is what the query spent of the probe budget. Start-up
 errors on stderr name the failed step and the exception type, never the DSN or the
 driver's message.
+
+### Where the log is and who can read it
+
+| Installation | File | Who can read it |
+|---|---|---|
+| Plugin | `.incognito-sql/config.audit.jsonl` in the project | every program of your OS user, your agent included. Its `.gitignore` keeps it out of commits, not out of backups or a synced folder |
+| By hand | `<name>.audit.jsonl` next to the config `<name>.yaml` | the same |
+| [Closed](deployment.md) | the same file in the service's folder | the service's account and administrators |
+
+On Linux and macOS the server sets the file to `0600`: its owner only. On Windows it sets no
+rights: the file takes those of its folder, so lock the folder
+([how](deployment.md#windows)). The server never sends the log to the model, but an agent that can
+read your files can open it, and a name typed in one conversation then reaches another model.
+
+### Old logs
+
+An update does not clean lines already written, and the server deletes nothing. To retire a log:
+
+1. Stop the server: close the client, or stop the service.
+2. Check the log first: `incognito-sql audit verify --config <name>.yaml`, as the user the
+   server runs as (with the plugin, `uvx incognito-sql audit verify ...`). Once the file is
+   moved, a new chain begins and this one cannot be checked.
+3. Move the file to a place only its reader can open, or delete it if your rules allow. Do not
+   edit it: any changed line breaks the chain.
+4. Start the server. It begins a new log.
+
+Copies made earlier, such as backups, stay as they are. Do not send a log to a colleague, a
+model or an issue: quote the `reason` and `outcome` of a line instead.
 
 ## What your profile holds on your data: `assess`
 

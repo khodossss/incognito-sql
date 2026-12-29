@@ -1,0 +1,222 @@
+{
+ "product": "incognito-sql 0.2.0",
+ "profile": "balanced",
+ "note": "Tool calls sent by a script, not by a model, to the built-in demo with invented people.",
+ "names_in_tool_answers": [],
+ "web": {
+  "card_without_sign_in": {
+   "status": 401,
+   "name_shown": false
+  },
+  "card_signed_in": {
+   "status": 200,
+   "name_shown": true
+  }
+ },
+ "calls": [
+  {
+   "tool": "create_demo",
+   "arguments": {},
+   "answer": {
+    "declaration": "shop\\.incognito-sql\\config.yaml",
+    "next": "Call setup_status, then describe and query: ask who spent the most."
+   }
+  },
+  {
+   "tool": "setup_status",
+   "arguments": {},
+   "answer": {
+    "project": "shop",
+    "declaration": "shop\\.incognito-sql\\config.yaml",
+    "dsn_env": "INCOGNITO_DEMO_DSN",
+    "dsn_found_in": "the project's .env",
+    "protection": "balanced",
+    "ready": true,
+    "cards": "http://127.0.0.1:8924/",
+    "human_sees_more": true,
+    "next": "Use describe, then query. Identifier values come back as links. The human can see values you cannot (identifier and closed columns) on the card page: tell them so in this answer, and offer to sign them in; on their yes, call open_cards, which signs them in on their own browser."
+   }
+  },
+  {
+   "tool": "describe",
+   "arguments": {},
+   "answer": {
+    "dbms": "SQLite",
+    "identifier_operations": [
+     "count_distinct",
+     "eq_literal",
+     "eq_token",
+     "group",
+     "is_null",
+     "join_ident",
+     "output"
+    ],
+    "tables": {
+     "customers": {
+      "columns": {
+       "id": "open",
+       "full_name": "identifier",
+       "email": "identifier",
+       "city": "open_quasi"
+      },
+      "hidden_columns": 0,
+      "person_key": "id"
+     },
+     "orders": {
+      "columns": {
+       "id": "open",
+       "customer_id": "open",
+       "total": "open"
+      },
+      "hidden_columns": 0
+     }
+    }
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT c.full_name, c.city, SUM(o.total) AS spent\nFROM customers c JOIN orders o ON o.customer_id = c.id\nGROUP BY c.full_name, c.city ORDER BY spent DESC"
+   },
+   "answer": {
+    "columns": [
+     "full_name",
+     "city",
+     "spent"
+    ],
+    "rows": [
+     [
+      "http://127.0.0.1:8924/v/tk_mdfvkkaxbisohnla",
+      "Tellport",
+      320.5
+     ],
+     [
+      "http://127.0.0.1:8924/v/tk_cx4lrgmftlmnilez",
+      "Brindle",
+      310.0
+     ],
+     [
+      "http://127.0.0.1:8924/v/tk_j747ocpsjgppvqck",
+      "Fenmouth",
+      129.9
+     ],
+     [
+      "http://127.0.0.1:8924/v/tk_nsr7i3srt3kf6shi",
+      "Tellport",
+      45.0
+     ]
+    ],
+    "hidden_columns": 0,
+    "truncated": false
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT o.id, o.total FROM orders o JOIN customers c ON o.customer_id = c.id\nWHERE c.full_name = 'tk_mdfvkkaxbisohnla' ORDER BY o.total DESC"
+   },
+   "answer": {
+    "columns": [
+     "id",
+     "total"
+    ],
+    "rows": [
+     [
+      10,
+      240.0
+     ],
+     [
+      11,
+      80.5
+     ]
+    ],
+    "hidden_columns": 0,
+    "truncated": false
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT city, COUNT(DISTINCT full_name) AS customers FROM customers GROUP BY city ORDER BY city"
+   },
+   "answer": {
+    "columns": [
+     "city",
+     "customers"
+    ],
+    "rows": [
+     [
+      "Brindle",
+      1
+     ],
+     [
+      "Fenmouth",
+      1
+     ],
+     [
+      "Tellport",
+      2
+     ]
+    ],
+    "hidden_columns": 0,
+    "truncated": false
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT upper(full_name) FROM customers"
+   },
+   "answer": {
+    "error": "pii_operation",
+    "sqlstate": null,
+    "retry": "rewrite",
+    "hint": "An identifier column is used in a way that is not allowed. Use only the operations `describe` lists for it; no setting allows a function such as UPPER or SUBSTR on it. If the question itself needs another operation, do not retry: tell the user it cannot be answered here. Rewording the same question to get the value in another shape is not a fix."
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT substr(full_name, 1, 3) FROM customers"
+   },
+   "answer": {
+    "error": "pii_operation",
+    "sqlstate": null,
+    "retry": "rewrite",
+    "hint": "An identifier column is used in a way that is not allowed. Use only the operations `describe` lists for it; no setting allows a function such as UPPER or SUBSTR on it. If the question itself needs another operation, do not retry: tell the user it cannot be answered here. Rewording the same question to get the value in another shape is not a fix."
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT full_name FROM customers WHERE full_name LIKE 'M%'"
+   },
+   "answer": {
+    "error": "pii_operation",
+    "sqlstate": null,
+    "retry": "rewrite",
+    "hint": "An identifier column is used in a way that is not allowed. Use only the operations `describe` lists for it; no setting allows a function such as UPPER or SUBSTR on it. If the question itself needs another operation, do not retry: tell the user it cannot be answered here. Rewording the same question to get the value in another shape is not a fix."
+   }
+  },
+  {
+   "tool": "query",
+   "arguments": {
+    "sql": "SELECT length(full_name) FROM customers"
+   },
+   "answer": {
+    "error": "pii_operation",
+    "sqlstate": null,
+    "retry": "rewrite",
+    "hint": "An identifier column is used in a way that is not allowed. Use only the operations `describe` lists for it; no setting allows a function such as UPPER or SUBSTR on it. If the question itself needs another operation, do not retry: tell the user it cannot be answered here. Rewording the same question to get the value in another shape is not a fix."
+   }
+  },
+  {
+   "tool": "open_cards",
+   "arguments": {},
+   "answer": {
+    "opened": true,
+    "next": "The human sees real values on the page; you never do."
+   }
+  }
+ ]
+}

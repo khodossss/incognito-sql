@@ -222,7 +222,8 @@ DSN variable set, `incognito-sql login --config shop.yaml` signs you in through 
 alone, so links work after the client exits. In the closed profile only the service's
 account or an administrator can sign in: `login --print` writes the link instead of
 opening a browser. Next to the config live `<name>.tokens.db` (tokens, sessions, literal
-budget) and `<name>.audit.jsonl`. `serve`, `service`, `web`, `login` and `init` also take
+budget) and `<name>.audit.jsonl`, a plain text log that
+[may hold personal data](threat-model.md#where-the-log-is-and-who-can-read-it). `serve`, `service`, `web`, `login` and `init` also take
 `--env-file`, a file of `KEY=VALUE` lines for variables the environment does not set
 (`check` only probes it). The card session is a browser cookie: an agent running as your
 browser's OS account can take it over; see [docs/deployment.md](deployment.md).
@@ -257,5 +258,8 @@ client's settings file.
 | the value key, one for all your projects | the OS keyring, service `incognito-sql`, user `value-key`: `uvx keyring del incognito-sql value-key`. After that no project's existing links and cards open |
 | a DSN kept by `secret` or `env` | on Windows, your user's environment variables; elsewhere `~/.config/incognito-sql/` or the file you named |
 | downloaded packages | `uv cache clean incognito-sql` |
+
+The audit log is plain text and [may hold personal data](threat-model.md#where-the-log-is-and-who-can-read-it):
+delete or lock it together with the rest.
 
 Your database is not changed by any of this: the server runs only checked `SELECT` queries.
