@@ -1,7 +1,7 @@
 [project]
 name = "incognito-sql"
-version = "0.2.0"
-description = "Pseudonymizing MCP server: an LLM agent queries a database and gets tokens in place of the values you declare personal."
+version = "0.2.1"
+description = "Let AI agents query your database. Values in columns you mark as personal are replaced with tokens or hidden before results reach the model."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -138,6 +138,7 @@ only_mutate = [
     "src/incognito_sql/core/tokens/*",
     "src/incognito_sql/core/budget.py",
     "src/incognito_sql/core/audit.py",
+    "src/incognito_sql/core/audit_sql.py",
     "src/incognito_sql/core/pipeline.py",
     "src/incognito_sql/core/display.py",
     "src/incognito_sql/core/config/row_rules.py",

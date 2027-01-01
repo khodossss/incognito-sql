@@ -15,6 +15,7 @@ from incognito_sql.core.sql.catalog import Catalog
 from incognito_sql.core.sql.parse import parse
 from incognito_sql.core.sql.policy import enforce
 from incognito_sql.core.sql.resolve import qualify_tree
+from incognito_sql.core.sql.scan_fallible import mark_bound
 
 PLAIN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # A table or column of the catalog may also hold spaces, parentheses and hyphens: none
@@ -38,6 +39,7 @@ def recheck(sql: str, params: dict[str, object], catalog: Catalog, decl: Declara
     """
     tree = parse(sql, decl.dialect, decl.limits.model_copy(update=_GROWN))
     check_nodes(tree, allow_placeholders=True)
+    mark_bound(tree, params)
     qualified = qualify_tree(tree, catalog, decl.dialect, allow_rewrite=True)
     enforce(qualified, catalog, decl, allow_placeholders=True)
     names = [i.name for i in tree.find_all(exp.Identifier)]

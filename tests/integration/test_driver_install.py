@@ -4,6 +4,7 @@ Two versions of the package are built, so an update of the plugin is an update f
 No DBMS is needed: DuckDB is a file, and a MySQL nobody serves tells a driver from none.
 """
 
+import base64
 import json
 import os
 import re
@@ -16,6 +17,13 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants, user_file
+from incognito_sql.project import dsn as dsns
+from incognito_sql.project.actions import FILE_DSN
+from incognito_sql.project.place import Place
+
+from .conftest import KEY
 from .test_plugin_drivers import REPO, Plugin, launched
 
 pytestmark = pytest.mark.integration
@@ -78,12 +86,24 @@ def test_the_printed_line_adds_a_driver_keeps_the_others_and_survives_an_update(
         pytest.skip(f"no {shell} here")
     with duckdb.connect(str(tmp_path / "shop.duckdb")) as db:
         db.execute("CREATE TABLE people (id INTEGER, full_name VARCHAR)")
+    server = f"mysql+pymysql://ann:{SECRET}@127.0.0.1:1/shop"
+    home, uv = tmp_path / "home", shutil.which("uv")
+    assert uv is not None
+    cache = subprocess.run([uv, "cache", "dir"], capture_output=True, text=True, check=True)  # noqa: S603
+    grants = Grants(home / user_file().relative_to(Path.home()))  # the human allowed both
+    file = dsns.of_file("duckdb", tmp_path / "shop.duckdb")
+    for name, where in (("SHOP_DSN", server), (FILE_DSN, file)):
+        grants.add(KEY, Place(tmp_path).config, name, address(where))
     env = os.environ | {
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "UV_CACHE_DIR": cache.stdout.strip(),
+        "INCOGNITO_SQL_KEY": base64.b64encode(KEY).decode(),
         "CLAUDE_PROJECT_DIR": str(tmp_path),
         "UV_TOOL_DIR": str(tmp_path / "tools"),
         "UV_TOOL_BIN_DIR": str(tmp_path / "bin"),
         "UV_FIND_LINKS": str(dist),
-        "SHOP_DSN": f"mysql+pymysql://ann:{SECRET}@127.0.0.1:1/shop",
+        "SHOP_DSN": server,
     }
 
     def mysql(plugin: Plugin) -> str:

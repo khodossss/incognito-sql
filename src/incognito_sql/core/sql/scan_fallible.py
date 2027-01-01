@@ -1,5 +1,8 @@
 """Errors some rows raise, where a query may stop at its first matching row."""
 
+from collections.abc import Mapping
+from decimal import Decimal
+
 from sqlglot import exp
 
 from incognito_sql.core.errors import Reason, Rejection
@@ -48,8 +51,24 @@ _CONVERTS = frozenset({"tsql", "duckdb"})
 _CONDITIONAL = (exp.Case, exp.If, exp.Coalesce, exp.Nullif, exp.And, exp.Or)
 _TEXT_FUNCS = (exp.Lower, exp.Upper, exp.Trim, exp.Substring)
 _NULL = "null"
+# On a bind placeholder: the kind of the value the server bound to it (`mark_bound`).
+_BOUND = "bound_kind"
 # A subquery under these is a row source the outer query reads whole.
 _SOURCES = (exp.From, exp.Join, exp.SetOperation)
+
+
+def mark_bound(tree: exp.Expr, params: Mapping[str, object]) -> None:
+    """Note on each placeholder whether its value is text or a number.
+
+    The second check reads a query whose literals are binds: without the note a text
+    column met with a text would look like one the DBMS may convert.
+    """
+    for placeholder in tree.find_all(exp.Placeholder):
+        value = params.get(placeholder.name)
+        if isinstance(value, str):
+            placeholder.meta[_BOUND] = TEXT
+        elif isinstance(value, int | float | Decimal) and not isinstance(value, bool):
+            placeholder.meta[_BOUND] = NUMBER
 
 
 def check_fallible(tree: exp.Expr, lin: Lineage, catalog: Catalog) -> None:
@@ -154,6 +173,9 @@ def _kind(node: exp.Expr, lin: Lineage, catalog: Catalog) -> str | None:
         return _NULL
     if isinstance(node, exp.Literal):
         return TEXT if node.is_string else NUMBER
+    if isinstance(node, exp.Placeholder):
+        kind = node.meta.get(_BOUND)
+        return kind if kind in {TEXT, NUMBER} else None
     if isinstance(node, _TEXT_FUNCS):
         return TEXT
     if isinstance(node, exp.Subquery) and isinstance(node.this, exp.Select):

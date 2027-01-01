@@ -18,6 +18,12 @@ CASES: list[tuple[str, Outcome]] = [
     ("SELECT nope FROM people", Reason.UNKNOWN_COLUMN),
     ("SELECT count(*) FROM nosuch", Reason.UNKNOWN_COLUMN),
     ("SELECT q.id FROM people p", Reason.UNKNOWN_COLUMN),
+    # a star is not a column called "*"
+    ('SELECT s."*" FROM (SELECT * FROM people) s', Reason.UNKNOWN_COLUMN),
+    (
+        'SELECT id FROM people WHERE EXISTS (SELECT s."*" FROM (SELECT * FROM people) s)',
+        Reason.UNKNOWN_COLUMN,
+    ),
     ("SELECT id FROM other.people", Reason.UNKNOWN_COLUMN),
     ("SELECT count(*) FROM other.people", Reason.UNKNOWN_COLUMN),
     # tables absent from the declaration: every column hidden, stars are not mentions

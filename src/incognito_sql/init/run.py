@@ -10,7 +10,7 @@ from incognito_sql.core.config import load_declaration
 from incognito_sql.core.db import DIALECTS, make_engine
 from incognito_sql.core.sql.catalog import Catalog, reflect
 from incognito_sql.drivers import driver_problem
-from incognito_sql.envfile import EnvFileError, load_env_file
+from incognito_sql.envfile import EnvFileError, take_env_file
 from incognito_sql.init.report import Samples, contradictions, reason
 from incognito_sql.init.sampling import sample
 from incognito_sql.init.scaffold import scaffold
@@ -40,7 +40,7 @@ def _dsn(dsn_env: str, env_file: Path | None) -> str:
         raise StepError(msg, EXIT_USAGE)
     if env_file is not None:
         try:
-            load_env_file(env_file, os.environ)
+            take_env_file(env_file, os.environ, dsn_env)
         except EnvFileError:  # its message names the file as typed
             msg = "cannot read the --env-file"
             raise StepError(msg) from None

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from incognito_sql.allow.grants import Grants
 from incognito_sql.project import dsn, serve_cards
 from incognito_sql.project.live import Live
 from incognito_sql.project.place import FOLDER, Place
@@ -20,7 +21,8 @@ KEY = bytes(range(32))
 
 def _demo(root: Path) -> tuple[Tools, Live, list[str]]:
     place, opened = Place(root), list[str]()
-    live = Live(place, lambda n, f: dsn.find(n, f, {}, lambda _: None), lambda: KEY)
+    none = Grants(root / "none.json")  # the demo asks for no permission
+    live = Live(place, lambda n, f: dsn.find(n, f, {}, lambda _: None), lambda: KEY, none)
 
     def browser(url: str) -> bool:
         opened.append(url)

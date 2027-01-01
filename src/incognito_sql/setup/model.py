@@ -122,6 +122,8 @@ def _derived(values: dict[str, str]) -> dict[str, str]:
         out["config"] = f"{values['folder']}/{values['name']}.yaml"
     if "config" in values or "config" in out:
         config = values.get("config") or out["config"]
+        # For the human, whose terminal may stand in another folder.
+        out["config_whole_path"] = Path(os.path.abspath(config)).as_posix()  # noqa: PTH100
         out["before"] = config.removesuffix(".yaml") + ".before.yaml"
     out["config_home"] = os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config").as_posix()
     return out

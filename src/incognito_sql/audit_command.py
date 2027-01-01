@@ -8,7 +8,7 @@ from pathlib import Path
 from incognito_sql.core.audit_chain import Anchor
 from incognito_sql.core.audit_verify import verify
 from incognito_sql.core.tokens.crypto import Cipher, load_key
-from incognito_sql.envfile import EnvFileError, load_env_file
+from incognito_sql.envfile import EnvFileError, take_env_file
 from incognito_sql.wiring import audit_path, store_path
 
 EXIT_BROKEN, EXIT_UNREADABLE = 1, 2
@@ -28,7 +28,7 @@ def run_audit(args: argparse.Namespace) -> int:
     log, store = audit_path(args.config), store_path(args.config)
     try:
         if args.env_file is not None:
-            load_env_file(args.env_file, os.environ)
+            take_env_file(args.env_file, os.environ, tell=False)
         cipher = Cipher(load_key())
         anchor = Anchor(store) if store.exists() else None
         try:

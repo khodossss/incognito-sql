@@ -1,10 +1,11 @@
 """A secrets file of KEY=VALUE lines fills the environment it does not already set."""
 
+import os
 from pathlib import Path
 
 import pytest
 
-from incognito_sql.envfile import EnvFileError, load_env_file
+from incognito_sql.envfile import EnvFileError, load_env_file, take_env_file
 
 
 def test_lines_fill_missing_variables(tmp_path: Path) -> None:
@@ -22,6 +23,15 @@ def test_lines_fill_missing_variables(tmp_path: Path) -> None:
         "TOKEN": "already",
         "EMPTY": "",
     }
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows reads names in any case")
+def test_a_name_is_taken_in_any_case_on_windows(tmp_path: Path) -> None:
+    path = tmp_path / "secrets.env"
+    path.write_text("shop_dsn=x\npghostaddr=y\n", encoding="utf-8")
+    env: dict[str, str] = {}
+    take_env_file(path, env, "SHOP_DSN")
+    assert env == {"SHOP_DSN": "x"}
 
 
 def test_a_byte_order_mark_is_ignored(tmp_path: Path) -> None:

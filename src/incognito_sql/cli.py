@@ -10,10 +10,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from incognito_sql import shell
+from incognito_sql.allow.grants import Grants, allowed, service_file, user_file
 from incognito_sql.assess.command import add_assess_parser, run_assess
 from incognito_sql.audit_command import add_audit_parser, run_audit
 from incognito_sql.check.run import run_check
 from incognito_sql.connect.clients import valid_variable
+from incognito_sql.connect.release import program
 from incognito_sql.connect.run import Where, add_connect_parser, run_connect
 from incognito_sql.core.budget import SESSIONLESS
 from incognito_sql.core.config import Declaration, load_declaration
@@ -21,7 +24,7 @@ from incognito_sql.core.tokens.crypto import load_key
 from incognito_sql.demo import add_demo_parser, run_demo
 from incognito_sql.diff.run import add_diff_parser, run_diff
 from incognito_sql.dpo.command import add_report_parser, run_report
-from incognito_sql.envfile import EnvFileError, load_env_file
+from incognito_sql.envfile import EnvFileError, take_env_file
 from incognito_sql.init.run import add_init_parser, run_init
 from incognito_sql.mcp.token import TokenError, service_token
 from incognito_sql.parser import QuietParser
@@ -63,9 +66,7 @@ def _connect(args: argparse.Namespace) -> int:
 
 def _assess(args: argparse.Namespace) -> int:
     try:
-        if args.env_file is not None:
-            _load_env(args.env_file)
-        settings = _settings(args.config)
+        settings = _settings(args.config, args.env_file)
     except StartError as exc:
         sys.stderr.write(f"incognito-sql: {exc}\n")
         return exc.code
@@ -92,9 +93,12 @@ _COMMANDS |= SETUP_COMMANDS
 def _run(args: argparse.Namespace) -> int:
     """Start `serve`, `service`, `web` or `login` with the config's settings."""
     try:
-        if args.env_file is not None:
-            _load_env(args.env_file)
-        decl, dsn, key = _settings(args.config)
+        # Before the --env-file: it may lie in the project and must not choose this folder.
+        service = args.command == "service"
+        grants = Grants(service_file(args.config) if service else user_file())
+        decl, dsn, key = _settings(args.config, args.env_file)
+        if service or args.command == "serve":  # `web` and `login` answer a human only
+            dsn = _allowed(grants, args, decl, dsn, key)
         if args.command == "serve":  # one stdio process = one connection
             return serve(args.config, decl, dsn, key, _run_stdio, uuid4().hex)
         if args.command == "service":
@@ -116,6 +120,22 @@ def _run(args: argparse.Namespace) -> int:
     return 0 if LocalWeb(parts, sock).run() else EXIT_FAILED
 
 
+def _allowed(  # what a permission binds together
+    grants: Grants, args: argparse.Namespace, decl: Declaration, dsn: str, key: bytes
+) -> str:
+    opens = allowed(grants, key, args.config, decl.dsn_env, decl.dialect, dsn)
+    if opens is not None:
+        return opens
+    argv = [*program(), "allow", decl.dsn_env, "--config", str(args.config.absolute())]
+    argv += ["--env-file", str(args.env_file.absolute())] if args.env_file is not None else []
+    argv += ["--service"] if args.command == "service" else []
+    msg = (
+        f"nobody allowed this config to open the database in {decl.dsn_env}; "
+        f"in your own terminal run: {shell.join(argv)}"
+    )
+    raise StartError(msg, EXIT_USAGE)
+
+
 def _login(url: str, *, print_only: bool) -> None:
     # Printed for an administrator's run: the link is opened in the human's own browser.
     if print_only:
@@ -125,9 +145,9 @@ def _login(url: str, *, print_only: bool) -> None:
         sys.stderr.write(f"incognito-sql: open {url}\n")
 
 
-def _load_env(path: Path) -> None:
+def _load_env(path: Path, dsn_env: str) -> None:
     try:
-        load_env_file(path, os.environ)
+        take_env_file(path, os.environ, dsn_env)
     except EnvFileError as exc:
         raise StartError(str(exc), EXIT_USAGE) from None
 
@@ -139,7 +159,7 @@ def _token() -> str:
         raise StartError(str(exc), EXIT_USAGE) from None
 
 
-def _settings(config: Path) -> tuple[Declaration, str, bytes]:
+def _settings(config: Path, env_file: Path | None) -> tuple[Declaration, str, bytes]:
     try:
         decl = load_declaration(config)
     except Exception as exc:  # noqa: BLE001 -- file, YAML or schema: any is a bad config
@@ -148,6 +168,8 @@ def _settings(config: Path) -> tuple[Declaration, str, bytes]:
     if not valid_variable(decl.dsn_env):  # a DSN or a token, perhaps: never repeat it
         msg = "the config's dsn_env must be a variable's NAME in upper case (e.g. SHOP_DSN)"
         raise StartError(msg, EXIT_USAGE)
+    if env_file is not None:
+        _load_env(env_file, decl.dsn_env)
     dsn = os.environ.get(decl.dsn_env)
     if not dsn:
         msg = f"environment variable {decl.dsn_env} is not set"

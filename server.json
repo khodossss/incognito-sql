@@ -1,0 +1,45 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.khodossss/incognito-sql",
+  "title": "Incognito SQL",
+  "description": "Let AI agents query your database. Columns you mark as personal come back as tokens or stay hidden.",
+  "websiteUrl": "https://github.com/khodossss/incognito-sql",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/khodossss/incognito-sql/main/plugin/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/khodossss/incognito-sql",
+    "source": "github"
+  },
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "incognito-sql",
+      "version": "0.2.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--with",
+          "value": "incognito-sql[mcp]"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "project"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -370,9 +370,9 @@ canaries are the ones configured as personal data. How each one runs, and why:
   sessions (`bench/client/run.py`) are not in this document. They need a Claude
   subscription and run locally through the Claude Code CLI before a release, writing
   `redteam.json` and `client-sessions.json`.
-- A finer ladder inside incognito-sql (its mechanisms switched on one by one) is planned
-  after the MVP.
-- `laravel-mcp-safe-sql` (needs a Laravel application) is planned after the MVP.
+- A finer ladder inside incognito-sql (its mechanisms switched on one by one) is not
+  measured.
+- `laravel-mcp-safe-sql` (needs a Laravel application) is not measured.
 - `locksql` is not in the matrix: every statement runs only after a human approves its
   ticket in a separate hub (lockhub, `lox approve`), and its console starts only under
   `lox up` in an interactive terminal (policy approval, password, PII scan prompts). Run

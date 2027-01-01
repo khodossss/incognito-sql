@@ -6,6 +6,8 @@ Every row is invented; nothing comes from a live system.
 import shlex
 import sqlite3
 import sys
+from contextlib import closing
+from itertools import zip_longest
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -58,6 +60,24 @@ def write_shop(database: Path) -> None:
     with sqlite3.connect(database) as con:
         con.executescript(_SCHEMA)
     con.close()
+
+
+def holds_only_the_demo(database: Path) -> bool:
+    """Tell whether the SQLite file holds the invented shop and nothing else, row for row.
+
+    The content is public, so where the file lies and who wrote it does not matter.
+    """
+    if not database.is_file():
+        return False
+    try:
+        with (
+            closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as con,
+            closing(sqlite3.connect(":memory:")) as own,
+        ):
+            own.executescript(_SCHEMA)
+            return all(a == b for a, b in zip_longest(con.iterdump(), own.iterdump()))
+    except (sqlite3.Error, ValueError, OSError):  # no database, or text SQLite cannot decode
+        return False
 
 
 def add_demo_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

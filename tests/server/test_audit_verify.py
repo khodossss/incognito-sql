@@ -9,7 +9,7 @@ from incognito_sql.cli import main
 from incognito_sql.core import audit
 from incognito_sql.core.pipeline import Gateway
 
-from .conftest import World
+from .conftest import GatewayFactory, World
 
 CONN = "c1"
 
@@ -54,8 +54,12 @@ def test_a_log_begun_before_lines_carried_probes_still_holds(
     assert main(["audit", "verify", "--config", str(world.config)]) == 0
 
 
-def test_a_line_longer_than_any_tail_keeps_the_chain(gateway: Gateway, world: World) -> None:
-    # every column qualified by a long alias: one answered query, one audit line of ~80 KiB
+def test_a_line_longer_than_any_tail_keeps_the_chain(
+    make_gateway: GatewayFactory, world: World
+) -> None:
+    # every column qualified by a long alias, kept as typed only by `full`: one answered
+    # query, one audit line of ~80 KiB
+    gateway = make_gateway("audit_sql: full\n")
     columns, alias = ",".join(["id"] * 400), "a" * 200
     sql = f"SELECT {columns} FROM people AS {alias}"  # noqa: S608 -- the model's query
     assert "rows" in gateway.query(sql, CONN)

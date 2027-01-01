@@ -33,10 +33,15 @@ Then, in a project, ask the agent: "connect my database through incognito-sql", 
 me incognito-sql on the demo". It sets the project up through the server's tools
 (`setup_status`, `create_demo`, `draft_declaration`, `open_cards`), goes through the
 columns with you, and queries with `describe` and `query`. The
-setup lives in the project's `.incognito-sql/` folder. Two steps are yours, in your own
-terminal: a password, for which the agent prints the `secret` command, and the
-[driver](#database-drivers) of any database but SQLite. Only the driver needs a restart of
-the client.
+setup lives in the project's `.incognito-sql/` folder.
+
+**Before you connect your own database:** an agent that can run commands or read files as your OS
+user can go around it. For other people's data, use the [closed installation](deployment.md).
+
+Up to three steps are yours, in your own terminal: allowing the database, its password if it has
+one, and the [driver](#database-drivers) of any database but SQLite. The driver needs
+a restart of the client; so does an address you change under a name the client started with, and,
+on Linux and macOS, a new variable.
 
 ### Database drivers
 
@@ -106,12 +111,17 @@ you choose with the arrow keys, or by number where the terminal has no arrow key
 The agent never asks for a password in the chat. That step is yours, in your own terminal:
 
 ```sh
-incognito-sql secret SHOP_DSN --template 'postgresql+psycopg://reader:{password}@db:5432/shop'
+incognito-sql secret SHOP_DSN --template 'postgresql+psycopg://reader:{password}@db:5432/shop' --config shop.yaml
 ```
 
+With `--config` (or `--project <folder>` for the plugin) it then shows the address and asks
+whether this setup may open it. For a variable that is set already, or a database file, that
+is `incognito-sql allow SHOP_DSN --config shop.yaml`; `revoke` takes it back. The server opens
+[nothing else](threat-model.md#which-database-the-server-opens).
+
 `secret` reads the password with hidden input, encodes it for the URL, and keeps the DSN
-for your user (Windows; restart the client afterwards) or in `--env-file`, a `KEY=VALUE`
-file only you can read. On Linux and macOS the OS keeps no variable for the user, so the
+for your user (Windows; restart a client that runs `serve` afterwards) or in `--env-file`, a
+`KEY=VALUE` file only you can read. On Linux and macOS the OS keeps no variable for the user, so the
 setup's steps name the file themselves: `~/.config/incognito-sql/<name>.env` (under
 `$XDG_CONFIG_HOME` when set) for your own database, outside the project and the agent's
 folder, and the client's entry starts `serve --env-file` with it. It prints only the variable's name, and refuses to run
@@ -135,7 +145,8 @@ Extras: `mcp` (the MCP SDK; only `serve` needs it), and one driver per DBMS: `po
 (psycopg), `mysql` (PyMySQL), `mssql` (pymssql), `duckdb`. SQLite needs none.
 
 For your own database, the example below uses SQLite. Other DSNs: `postgresql+psycopg://…`,
-`mysql+pymysql://…`, `mssql+pymssql://…`, `duckdb:///path/file.duckdb`; `--dialect` is one
+`mysql+pymysql://…`, `mssql+pymssql://…`, `duckdb:////data/file.duckdb` (a file's whole path; on Windows
+`duckdb:///C:/data/file.duckdb`); `--dialect` is one
 of `postgres`, `sqlite`, `mysql`, `duckdb`, `tsql`. The config names the DSN's variable, never the DSN.
 
 **1. Write a scaffold.** `init` reads the schema and writes a declaration with every
@@ -182,7 +193,13 @@ a usable keyring, set `INCOGNITO_SQL_KEY` to base64 of 32 random bytes:
 python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 ```
 
-**4. Connect the client.** The client starts `incognito-sql serve` over stdio. `connect`
+**4. Allow the database.** In your own terminal: read the address, type `yes`.
+
+```sh
+incognito-sql allow SHOP_DSN --config shop.yaml
+```
+
+**5. Connect the client.** The client starts `incognito-sql serve` over stdio. `connect`
 prints the entry in your client's own format: `claude-code`, `codex`, `cursor` or
 `opencode`. The entry names the DSN's variable in the client's substitution syntax and
 never holds its value, so set the variable where the client starts:
@@ -216,7 +233,7 @@ token read from `INCOGNITO_SQL_MCP_TOKEN` or the variable `--token-env` names).
 and `incognito-sql check`, run as the agent's account, looks for ways around it
 ([what its answer does not mean](deployment.md#what-closed-does-not-mean)).
 
-**5. Sign in to the cards.** `serve` starts the cards when their port is free. With the
+**6. Sign in to the cards.** `serve` starts the cards when their port is free. With the
 DSN variable set, `incognito-sql login --config shop.yaml` signs you in through the browser
 (and serves the cards if nothing does); `incognito-sql web --config shop.yaml` serves them
 alone, so links work after the client exits. In the closed profile only the service's
@@ -225,7 +242,9 @@ opening a browser. Next to the config live `<name>.tokens.db` (tokens, sessions,
 budget) and `<name>.audit.jsonl`, a plain text log that
 [may hold personal data](threat-model.md#where-the-log-is-and-who-can-read-it). `serve`, `service`, `web`, `login` and `init` also take
 `--env-file`, a file of `KEY=VALUE` lines for variables the environment does not set
-(`check` only probes it). The card session is a browser cookie: an agent running as your
+(`check` only probes it). They take from it the variable `dsn_env` names, the value key and the
+service's token, nothing else: a driver's setting, such as `sslrootcert`, goes into the address
+after `?`. The card session is a browser cookie: an agent running as your
 browser's OS account can take it over; see [docs/deployment.md](deployment.md).
 
 ## Stop and remove

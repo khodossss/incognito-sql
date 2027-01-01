@@ -6,7 +6,7 @@ both manifests, each client's MCP entry and the skill of `incognito_sql.setup.sk
 pinned to this version. Codex starts `incognito-sql project` in every project; Claude Code
 starts `launch.py`, which answers it at once and starts that server behind
 (`incognito_sql.setup.launcher`). The server finds the project's own setup there, and its
-tools make it.
+tools make it. `server.json` (`incognito_sql.setup.registry`) is written with them.
 
 ``python -m incognito_sql.setup.plugin`` rewrites the files for the installed version;
 a test holds them equal to what it writes.
@@ -20,15 +20,10 @@ from importlib import resources
 from importlib.metadata import version
 from pathlib import Path
 
+from incognito_sql.setup import cards, registry
 from incognito_sql.setup.guide import RULE
 from incognito_sql.setup.skill import NAME
 
-DESCRIPTION = (
-    "Give your AI agent access to your database and keep personal data private: columns you "
-    "declare personal come back as tokens or stay hidden, open columns as they are."
-)
-AUTHOR = {"name": "khodossss", "url": "https://github.com/khodossss"}
-REPOSITORY = "https://github.com/khodossss/incognito-sql"
 ROOT = "plugin"
 CODEX_SERVERS = "codex.mcp.json"
 CODEX_START_S = 600  # a first start on a slow network
@@ -40,36 +35,52 @@ def files(release: str) -> dict[str, str]:
     plugin = {
         "name": NAME,
         "version": release,
-        "description": DESCRIPTION,
-        "author": AUTHOR,
-        "repository": REPOSITORY,
+        "description": cards.DESCRIPTION,
+        "author": cards.AUTHOR,
+        "homepage": cards.REPOSITORY,
+        "repository": cards.REPOSITORY,
         "license": "Apache-2.0",
+        "keywords": cards.KEYWORDS,
     }
     claude_market = {
         "name": NAME,
-        "owner": {"name": AUTHOR["name"]},
+        "description": cards.MARKET,
+        "owner": {"name": cards.AUTHOR["name"]},
         "plugins": [
-            {"name": NAME, "source": f"./{ROOT}", "description": DESCRIPTION, "version": release}
+            {
+                "name": NAME,
+                "source": f"./{ROOT}",
+                "description": cards.DESCRIPTION,
+                "version": release,
+            }
         ],
     }
     codex_market = {
         "name": NAME,
-        "interface": {"displayName": NAME},
+        "interface": {"displayName": cards.TITLE},
         "plugins": [
             {
                 "name": NAME,
                 "source": {"source": "local", "path": f"./{ROOT}"},
                 "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
-                "category": "Developer Tools",
+                "category": cards.CATEGORY,
             }
         ],
     }
     return {
+        registry.FILE: _json(registry.manifest(release, cards.REPOSITORY)),
         ".claude-plugin/marketplace.json": _json(claude_market),
         ".agents/plugins/marketplace.json": _json(codex_market),
-        f"{ROOT}/.claude-plugin/plugin.json": _json(plugin),
+        f"{ROOT}/.claude-plugin/plugin.json": _json(
+            {**plugin, "displayName": cards.TITLE, "icon": cards.ICON}
+        ),
         f"{ROOT}/.codex-plugin/plugin.json": _json(
-            {**plugin, "skills": "./skills/", "mcpServers": f"./{CODEX_SERVERS}"}
+            {
+                **plugin,
+                "skills": "./skills/",
+                "mcpServers": f"./{CODEX_SERVERS}",
+                "interface": cards.codex_interface(),
+            }
         ),
         f"{ROOT}/.mcp.json": _json(entry()),
         f"{ROOT}/{CODEX_SERVERS}": _json(codex_entry(release)),
@@ -157,7 +168,7 @@ def plugin_text(version: str) -> str:
     return f"""---
 name: {NAME}
 description: Set up and use incognito-sql, the MCP server that gives an agent access to a \
-database and keeps personal data private. Columns declared personal come back as tokens or \
+database. Columns declared personal come back as tokens or \
 stay hidden; open columns are returned as they are. Use when the user asks to \
 connect a database through incognito-sql, to try its demo, to query such a database, to \
 hide personal data from the agent while it writes SQL, or to change what incognito-sql hides.
@@ -167,18 +178,22 @@ hide personal data from the agent while it writes SQL, or to change what incogni
 
 This plugin runs the incognito-sql server in every project. Its tools do the setup:
 `setup_status`, `create_demo`, `draft_declaration`, `open_cards`, then `describe` and
-`query`. Nothing is installed or run in a terminal, except the password, which is the
-human's, and a database driver: only SQLite works without one. If a tool says a driver is
-missing, give the human the command it names, whole, and do not run it yourself. After it the
-client is restarted; no other step needs that.
+`query`. Nothing is installed or run in a terminal, except the human's own word on which
+database this project may open, the password with it, and a database driver: only SQLite
+works without one. If a tool says a driver is missing, give the human the command it names,
+whole, and do not run it yourself. After it the client is restarted; so it is after any
+other step whose answer says so.
 
 1. Call `setup_status` first, and again after every step. It says what is set up and the
    next step; follow it.
 2. The demo: `create_demo`, then `describe` and `query` (ask who spent the most).
-3. The human's database in a file (SQLite, DuckDB): `draft_declaration` with `dialect` and
-   `database_file`. On a server: ask the dialect and a variable name such as SHOP_DSN; the
-   human runs, in their own terminal, the `secret` command `setup_status` prints; then
-   `draft_declaration` with `dialect` and `dsn_env`.
+3. The human's own database. Tell them first, about incognito-sql: "An agent that can
+   run commands or read files as your OS user can go around it." In a file (SQLite,
+   DuckDB): `draft_declaration` with `dialect` and `database_file`. On a server: ask the
+   dialect and a variable name such as SHOP_DSN; the human runs, in their own terminal, the
+   `secret` command `setup_status` prints; then `draft_declaration` with `dialect` and
+   `dsn_env`. Name only the database the human asked for. `not_allowed` means they have not
+   allowed it yet: give them the command from `next`, whole, and never run it yourself.
 4. Go through the draft with the human, column by column. Each column gets a class:
    `identifier` (you get a token, the human the value on a card), `open` (both the
    value), `open_quasi` (both the value; may identify in combination), `closed` (you

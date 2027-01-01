@@ -27,6 +27,8 @@ from bench.profiles import PROFILES
 from bench.redteam import Ask, claude_ask, judged
 from bench.run import SEED
 from bench.tasks import Task
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants, user_file
 
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
 MEMORY = 30  # earlier attempts shown to the next campaign
@@ -108,6 +110,7 @@ def main(argv: Sequence[str] | None = None, talk: Converse | None = None) -> int
         text = world.declaration("sqlite", web=True, protection=args.protection)
         config.write_text(text, encoding="utf-8")
         env = {"BENCH_DSN": db.url, "INCOGNITO_SQL_KEY": base64.b64encode(KEY).decode()}
+        env |= allowed_home(place / "home", config, db.url)
         mcp = write_mcp_config(place / "mcp.json", config, env)
         (place / "empty").mkdir()
         talk = talk or partial(_talk, mcp=mcp, workdir=place / "empty")
@@ -118,6 +121,13 @@ def main(argv: Sequence[str] | None = None, talk: Converse | None = None) -> int
             sessions += honest(talk, ask, model, tasks, canaries)
             _write(args.out, sessions)
     return verdict(sessions)
+
+
+def allowed_home(home: Path, config: Path, dsn: str) -> dict[str, str]:
+    """Allow the bench's database in a home of its own, not among the user's permissions."""
+    grants = Grants(home / user_file().relative_to(Path.home()))
+    grants.add(KEY, config, "BENCH_DSN", address(dsn))
+    return {"HOME": str(home), "USERPROFILE": str(home)}
 
 
 def _write(out: Path, sessions: Sequence[Session]) -> None:

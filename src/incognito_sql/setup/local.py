@@ -112,15 +112,33 @@ OWN = Case(
         Step(
             "password",
             Who.HUMAN,
-            "The human runs this in their own terminal and types the password there; it "
+            "The human runs this in their own terminal, types the password there and, having "
+            "read the address it shows, lets this config open the database; the password "
             "never passes through the chat. On Windows, then restart the client and go on "
             "from step `init` (`incognito-sql guide --case own --from init`). On Linux and "
             f"macOS it goes to {_OWN_ENV}, readable by the user only, outside the project.",
-            run=("secret", "{var}", "--template", "{scheme}://{user}:{{password}}@{host}"),
+            run=(
+                "secret",
+                "{var}",
+                "--template",
+                "{scheme}://{user}:{{password}}@{host}",
+                "--config",
+                "{config_whole_path}",
+            ),
             writes=("the variable {var}",),
             env_file=_OWN_ENV,
             when=lambda a: not _file(a),
             only="for a database server",
+        ),
+        Step(
+            "allow",
+            Who.HUMAN,
+            "The human runs this in their own terminal, reads which file it shows and says "
+            "yes. The agent cannot do it for them.",
+            run=("allow", "{var}", "--config", "{config_whole_path}"),
+            env_file=_OWN_ENV,
+            when=_file,
+            only="for a database file (sqlite, duckdb)",
         ),
         Step(
             "init",

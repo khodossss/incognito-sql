@@ -91,7 +91,7 @@ def _observe(dist: Path, tmp_path: Path, mode: str) -> dict[str, str]:
 def test_the_agent_user_reaches_nothing_but_mcp_with_the_token(wheel: Path, tmp_path: Path) -> None:
     seen = _observe(wheel, tmp_path, "closed")
     assert (seen["check"], seen["holes"]) == ("0", ""), seen  # check reports "closed"
-    # cat, test: 1 = permission denied; ls and login: 2 = the folder, the secrets file unread
+    # cat, test: 1 = permission denied; ls: 2 = the folder; login: 1 = the config unread
     expected = {
         "read_secrets": "1",
         "read_db": "1",
@@ -99,7 +99,9 @@ def test_the_agent_user_reaches_nothing_but_mcp_with_the_token(wheel: Path, tmp_
         "read_audit": "1",
         "list_folder": "2",
         "write_config": "1",
-        "login": "2",
+        "login": "1",
+        "allow_without_terminal": "1",
+        "login_says": "incognito-sql: cannot read the config: PermissionError",
     }
     assert {k: seen[k] for k in expected} == expected, seen
     assert (seen["mcp_without_token"], seen["mcp_with_token"]) == ("401", "200"), seen

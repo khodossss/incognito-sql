@@ -87,6 +87,22 @@ def test_file_is_private(tmp_path: Path) -> None:
     assert path.stat().st_mode & 0o777 == 0o600
 
 
+def test_a_new_file_is_private_from_its_first_moment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Who opened it before a later chmod would go on reading every line.
+    modes: list[int] = []
+    real = os.open
+
+    def opened(path: Path, flags: int, mode: int = 0o777) -> int:
+        modes.append(mode)
+        return real(path, flags, mode)
+
+    monkeypatch.setattr(os, "open", opened)
+    AuditLog(tmp_path / "audit.jsonl")
+    assert modes == [0o600]
+
+
 def test_tokenized_sql_stays_in_the_query_dialect(store: TokenStore) -> None:
     out = _tokenized(store, "SELECT TOP 1 id FROM people WHERE full_name = 'Ivan Petrov'", "tsql")
     assert "TOP 1" in out

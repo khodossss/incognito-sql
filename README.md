@@ -1,14 +1,15 @@
+<!-- mcp-name: io.github.khodossss/incognito-sql -->
+
 <h1 align="center"><picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme:dark)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/banner-dark.svg">
   <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/banner-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/banner-animated-dark.svg">
-  <img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/banner-animated-light.svg" width="100%" alt="Incognito SQL. Give AI access to your database. Keep personal data private">
+  <img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/banner-animated-light.svg" width="100%" alt="Incognito SQL. Give AI access to your database. Choose what it can see.">
 </picture></h1>
 
-<p align="center"><a href="https://pypi.org/project/incognito-sql/"><img src="https://img.shields.io/pypi/v/incognito-sql?color=2350E8" alt="pypi: v0.2.0"></a>
+<p align="center"><a href="https://pypi.org/project/incognito-sql/"><img src="https://img.shields.io/pypi/v/incognito-sql?color=2350E8" alt="pypi: v0.2.1"></a>
 <a href="https://github.com/khodossss/incognito-sql/actions/workflows/ci.yml"><img src="https://github.com/khodossss/incognito-sql/actions/workflows/ci.yml/badge.svg" alt="CI: passing"></a>
 <a href="#quick-start"><img src="https://img.shields.io/badge/databases-Postgres_%7C_MySQL_%7C_SQL_Server_%7C_SQLite_%7C_DuckDB-2350E8" alt="databases: Postgres | MySQL | SQL Server | SQLite | DuckDB"></a>
-<a href="#limits"><img src="https://img.shields.io/badge/status-Early_%C2%B7_Not_audited-555555" alt="status: Early · Not audited"></a>
 <a href="https://github.com/khodossss/incognito-sql/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license: Apache-2.0"></a></p>
 
 **Easy to set up. Give your AI agent access to only the data it needs.**
@@ -60,7 +61,7 @@ Common approaches mask what *looks* personal in the answer, or scan the query fo
 - **Real values are for people.** A token opens as a card in your own browser, behind a sign-in.
 - **Five databases, one set of rules:** PostgreSQL, MySQL, SQL Server, SQLite and DuckDB.
 
-> **Before you install:** it is one layer, not a guarantee, and it has not been independently audited. An agent that can run commands or read files as your OS user can go around it. For other people's data, use the [closed installation](#a-demo-is-not-a-protected-installation).
+> **Before you install:** it is one layer, not a guarantee. An agent that can run commands or read files as your OS user can go around it. For other people's data, use the [closed installation](#a-demo-is-not-a-protected-installation).
 
 ## Quick start
 
@@ -96,7 +97,7 @@ The answer is a customer from Tellport with 320.5, and a link instead of a name.
 
 > Connect my database through incognito-sql.
 
-The agent reads the schema, goes through the columns with you and writes the rules. You type the database password in your own terminal, not in the chat.
+The agent reads the schema, goes through the columns with you and writes the rules. You type the database password in your own terminal, not in the chat. You also confirm there which database this project may use.
 
 <details>
 <summary><b>The first start is slow once</b></summary>
@@ -188,7 +189,7 @@ The plugin runs as your OS user. That is fine for the demo and for your own data
 | **Good for** | the demo, your own data | sensitive company data |
 | **Runs as** | your OS user | a separate OS account |
 | **Password and rules** | the agent can reach them | only the service can |
-| **Before you start** | nothing | a read-only login, every column reviewed, `check` and `assess` run |
+| **Before you start** | demo: nothing; your own data: allow the database in your terminal | a read-only login, every column reviewed, `check` and `assess` run |
 
 [How to set up the closed installation](https://github.com/khodossss/incognito-sql/blob/main/docs/deployment.md). It is tested on Linux. The Windows steps have not been tested end to end.
 
@@ -202,11 +203,11 @@ Incognito SQL has no cloud service and no telemetry. It runs on your computer or
 
 The real values behind the tokens are kept encrypted next to the rules.
 
-**The audit log is stored in plain text and may contain personal data entered directly into SQL queries by you or your AI agent. Treat it as sensitive data.** [Where it is and who can read it](https://github.com/khodossss/incognito-sql/blob/main/docs/threat-model.md#where-the-log-is-and-who-can-read-it)
+By default the audit log keeps queries without the values typed into them. With `audit_sql: full`, it keeps most of them as typed, in plain text; so did every version before 0.2.1. **Treat the log as sensitive data either way.** [Where it is and who can read it](https://github.com/khodossss/incognito-sql/blob/main/docs/threat-model.md#where-the-log-is-and-who-can-read-it)
 
 ## Limits
 
-- **Not independently audited.** It is an early version. [How we test it, and what that does not prove](https://github.com/khodossss/incognito-sql/blob/main/docs/how-we-test.md)
+- **Early version.** [How we test it, and what that does not prove](https://github.com/khodossss/incognito-sql/blob/main/docs/how-we-test.md)
 - **It protects what you declare.** Open columns reach the model, personal or not. The model also sees the name and the number of rows of a table you did not declare. [How to hide a table](https://github.com/khodossss/incognito-sql/blob/main/docs/threat-model.md#tables-you-did-not-declare)
 - **An agent with a shell on your OS account can go around it:** read the database password, change the rules or sign in to the cards.
 - **An agent that drives your browser sees the cards you open.** Keep it out of that browser.
@@ -233,7 +234,8 @@ Made by [Alexander Khodos](https://github.com/khodossss). Other open-source tool
 
 <table>
 <tr>
-<td align="center" valign="top" width="50%"><a href="https://github.com/khodossss/live-agent-review"><img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/projects/live-agent-review.svg" width="64" height="64" alt=""><br><b>Live Agent Review</b></a><br>Write and review code at the same time.</td>
-<td align="center" valign="top" width="50%"><a href="https://github.com/khodossss/open-ui-mcp"><img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/projects/open-ui-mcp.svg" width="64" height="64" alt=""><br><b>Open UI MCP</b></a><br>Give your AI agent better design taste. Unofficial.</td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/khodossss/live-agent-review"><img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/projects/live-agent-review.svg" width="64" height="64" alt=""><br><b>Live Agent Review</b></a><br>Write and review code at the same time.</td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/khodossss/open-ui-mcp"><img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/projects/open-ui-mcp.svg" width="64" height="64" alt=""><br><b>Open UI MCP</b></a><br>Give your AI agent better design taste. Unofficial.</td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/khodossss/ps5-remoteplay-mcp"><img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/projects/ps5-remoteplay-mcp.svg" width="64" height="64" alt=""><br><b>PS5 Remote Play MCP</b></a><br>Give your AI agent a controller. Unofficial.</td>
 </tr>
 </table>

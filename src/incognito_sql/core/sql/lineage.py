@@ -6,7 +6,7 @@ from sqlglot.optimizer.scope import Scope, traverse_scope
 from incognito_sql.core.config import Declaration, column_class
 from incognito_sql.core.errors import Reason, Rejection
 from incognito_sql.core.sql.catalog import Catalog
-from incognito_sql.core.sql.colref import COMPUTED, ColumnRef, rank
+from incognito_sql.core.sql.colref import COMPUTED, HIDDEN_RANK, ColumnRef, rank
 from incognito_sql.core.sql.opaque import carries_nothing, is_window_key
 from incognito_sql.core.sql.shape import (
     branches,
@@ -126,19 +126,29 @@ class Lineage:
         named = [p for p in select.expressions if not is_star(p) and p.alias_or_name == name]
         if len(named) > 1:
             raise Rejection(Reason.AMBIGUOUS_COLUMN)
+        starred = self._starred(select, name)
         if named:
+            # The star's expansion leaves hidden columns out: one it hides repeats nothing.
+            # Refusing it would tell the model a hidden column's name.
+            if any(rank(ref.cls) < HIDDEN_RANK for ref in starred):
+                raise Rejection(Reason.AMBIGUOUS_COLUMN)
             return self.ref_of(named[0])
+        if len(starred) > 1:
+            raise Rejection(Reason.AMBIGUOUS_COLUMN)
+        return starred[0] if starred else None
+
+    def _starred(self, select: exp.Select, name: str) -> list[ColumnRef]:
+        # The columns called `name` that the stars of `select` bring.
+        if not any(is_star(p) for p in select.expressions):
+            return []
         scope = self.scope_of(select)
-        found = [
+        return [
             ref
             for star in select.expressions
             if is_star(star)
             for source in star_sources(star, scope)
             if (ref := self.in_source(source, name)) is not None
         ]
-        if len(found) > 1:
-            raise Rejection(Reason.AMBIGUOUS_COLUMN)
-        return found[0] if found else None
 
     def in_source(self, source: exp.Table | Scope, name: str) -> ColumnRef | None:
         """Return the column `name` of a range variable's source, or None."""

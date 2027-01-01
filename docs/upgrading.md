@@ -1,5 +1,53 @@
 # Upgrading
 
+## From 0.2.0 to 0.2.1
+
+**What changes, 1: you allow each database once.** Until you do, the plugin answers that the
+database is not allowed, and `serve` and `service` do not start. Up to 0.2.0 an agent that
+edited the declaration could name another database, and the server opened it. The demo needs
+nothing.
+
+| You use | Run once, in your own terminal |
+|---|---|
+| the plugin | the command `setup_status` shows: `incognito-sql allow SHOP_DSN --project <folder>` |
+| `serve` | `incognito-sql allow SHOP_DSN --config <file>`, with `--env-file <file>` if the client's entry has it |
+| the closed installation | as the administrator, `incognito-sql allow SHOP_DSN --config shop.yaml --env-file secrets.env --service`, before the service starts |
+
+**With the plugin and a database other than SQLite**, the driver is installed again after the
+update: once you have allowed the database, ask for `setup_status` again, run the `uv tool install`
+line it shows, and restart the client.
+
+**If `connect` printed your client's entry**, the entry names the old version. Remove it, print a new
+one with `uvx "incognito-sql==0.2.1" connect <client> --config <file>` (with `--env-file <file>`
+if the old one had it), add it, allow the database, and restart the client.
+
+**Read the address before you type `yes`.** If it is not the database you meant, answer no, and
+look at `dsn_env` in the declaration and at `.incognito-sql/.env`: someone changed them.
+`secret` with `--project` or `--config` sets a new variable and allows it in one step.
+
+**Links the agent gave before the upgrade** may stop opening if the address of a SQLite or DuckDB
+file is typed another way than the file's real place (other letter case, a link in the path). Ask
+the question again: the new answer has new links.
+
+**If your `--env-file` holds a driver's settings** (`PGSSLROOTCERT` and the like), move them into
+the address, after `?`: the file now gives only the database's variable, the key and the token.
+
+**If `allow` refuses the address**, write it anew: a database file with its whole path
+(`sqlite:////data/shop.db`, `sqlite:///C:/data/shop.db`), one of the drivers that incognito-sql
+installs, and after `?` only [parameters that can be
+allowed](threat-model.md#which-database-the-server-opens).
+
+**What changes, 2: the audit log keeps queries without their literals and aliases.** What the
+model may ask of a database you allowed, and what it gets, stays as it was. Nothing to do,
+unless one of these is yours:
+
+| You | Do this |
+|---|---|
+| have a script that reads literals out of `sql_tokenized` | set `audit_sql: full` in the declaration. The log is then personal data, and the server warns of it |
+| want no SQL in the log | set `audit_sql: none` |
+| keep a log from 0.2.0 or earlier | its lines stay as they are, names typed into queries among them: [what to do with it](threat-model.md#old-logs) |
+| go back to 0.2.0 | remove `audit_sql` first: 0.2.0 does not start with a key it does not know |
+
 ## From 0.1.4 to 0.2.0
 
 **What changes: the default protection profile is `balanced`, no longer `permissive`.** It

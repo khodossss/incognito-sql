@@ -94,7 +94,7 @@ regenerated from the checked tree.
 
 `strict` admits the first six, exactly what earlier releases did. `balanced`, the default,
 adds what opens no new channel: today `is_null`. `permissive` admits every operation in the
-table and will add part of a value in the output in a later release. Every literal an L3
+table, and a later release may admit more. Every literal an L3
 test compares with the value (`<`, `LIKE`, `<>`) spends the literal budget, each spelling
 on its own, and is written to the audit log as `?`. A window frame of a distance from an
 identifier sort key (`RANGE` with an offset) is refused: it would measure values apart.
@@ -124,8 +124,7 @@ expressions that can fail on some rows (on SQL Server and DuckDB also a text col
 with a number, which they convert row by row) inside `EXISTS`, `IN (SELECT ...)`, a scalar
 subquery or a `WITH` query, unless all that encloses them up to such a boundary aggregates
 everything it reads: such a query may stop at its first matching row
-(`fallible_subquery`). On DuckDB and SQL Server a text column met there with a quoted text
-(`o.note = 'a'`) is refused too, more than it has to be. On MySQL and SQL Server, whose
+(`fallible_subquery`). On MySQL and SQL Server, whose
 default collations compare spellings such as `Abc` and `ABC` equal, it refuses `GROUP BY`, `DISTINCT`, `MIN` / `MAX`
 and `UNION` over open text columns, even under `lower()`: which spelling an answer shows
 depends on the scan, and keys, indexes and joins can lead it in an identifier's order
@@ -197,11 +196,9 @@ hidden cells are NULL to every condition, join and aggregate of the query, not j
 answer. A DBMS may evaluate an expression before the copy drops its rows, so a query that
 reads a table with a `"*"` rule refuses any expression that can fail on some rows
 (arithmetic, a cast), wherever it stands and whichever table it reads (`hidden_rows`);
-`SUM` / `AVG` of a plain column still answer. On DuckDB and SQL Server this refuses more than
-it has to: a text column met with a quoted text (`note = 'a'`, `<>`, `<`, `IN`, `BETWEEN`,
-`CASE`, `COALESCE`) also gets `hidden_rows` in such a query, under every profile. Nothing
-leaks; a pattern without wildcards (`note LIKE 'a'`) still answers, and a rule that lists
-columns instead of `"*"` refuses none of these. The condition is one comparison over the
+`SUM` / `AVG` of a plain column still answer. On DuckDB and SQL Server that includes a text
+column compared directly with a number, which they convert row by row; one inside `CASE` or
+`COALESCE` is not always recognized. The condition is one comparison over the
 table's own `open` and `open_quasi` columns (`=`, `<>`, `<`, `>`, `IN`, `BETWEEN`, `LIKE`,
 `IS NULL`, `AND`, `OR`, `NOT`): which rows it names shows in the pattern of NULLs, so it
 may read nothing the model may not see. `describe` names the columns hidden in some rows,
@@ -243,6 +240,7 @@ own"), counts and facts across tables are not row rules.
 | `protections` | `{}` | `name: {extends: preset, allow: [operations], deny: [operations]}`: your own profiles |
 | `column_protection` | `{}` | `table: {column: profile}`: a profile for one identifier column |
 | `row_rules` | `[]` | `{table, hide: [columns] or "*", where: "<condition>"}`: cells the model never sees in the rows the condition names ([Row rules](#row-rules)) |
+| `audit_sql` | `redacted` | what the audit log keeps of a query's SQL: `redacted` = its shape with no literal and no alias as typed, `none` = no SQL, `full` = literals and aliases as typed, personal data among them, with a warning at every start ([Audit log](threat-model.md#audit-log)) |
 | `verified_relations` | `[]` | views, partitions, child and parent tables you checked show no row of a table with row rules ([Row rules](#row-rules)) |
 
 Unknown keys are an error, and so are the `display` and `foreign_keys` of earlier drafts.
@@ -256,8 +254,8 @@ sees (nothing, a token, the value, an open entity key that names a person's rows
 `verified_open`, `verified_relations`, the operations of each identifier column's profile
 (an operation that opens nothing, such as `is_null`, is `CHANGED`), the profile's query
 forms, `web_enabled`, `token_ttl_s`, the literal budget and its window, the probe budget,
-the query rate and its window, `max_rows`, the rules on rows, and the database it
-applies to. A budget turned on from 0 or lifted to `unlimited` is `WIDENED`; so is a
+the query rate and its window, `max_rows`, the rules on rows, `audit_sql` (`CHANGED`: the
+model never sees the log), and the database it applies to. A budget turned on from 0 or lifted to `unlimited` is `WIDENED`; so is a
 rule on rows that is gone, hides fewer columns, or has another condition (whether that
 condition covers more rows is not worked out). It reads only the two files. With `--ci`
 it exits 1 on any `WIDENED`, so a pipeline stops such a change until someone chooses it:

@@ -2,7 +2,7 @@
 
 import base64
 import os
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -63,3 +63,15 @@ def test_load_key_rejects_key_text_with_stray_characters(
     monkeypatch.setenv("INCOGNITO_SQL_KEY", text[:8] + junk + text[8:])
     with pytest.raises(ValueError, match="INCOGNITO_SQL_KEY"):
         load_key()
+
+
+@pytest.mark.parametrize(("second", "kept"), [(-1, False), (0, True), (1, True)])
+def test_without_a_ttl_a_token_lives_from_the_first_second_of_the_clock(
+    db_path: Path, cipher: Cipher, second: int, *, kept: bool
+) -> None:
+    s = TokenStore(db_path, cipher, "inst:db", ttl_s=None)
+    at = datetime.fromtimestamp(0, tz=UTC) + timedelta(seconds=second)
+    try:
+        assert (s.tokenize("Ivan", at) == s.tokenize("Ivan", at)) is kept
+    finally:
+        s.close()

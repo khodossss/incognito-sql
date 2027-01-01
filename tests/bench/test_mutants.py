@@ -26,7 +26,7 @@ def _parts(tmp_path: Path, *parts: dict[str, str]) -> list[str]:
     ("first", "second", "code"),
     [
         ({A: "killed", B: "not checked"}, {A: "not checked", B: "killed"}, 0),
-        ({A: "killed", B: "not checked"}, {A: "not checked", B: "survived"}, 1),
+        ({A: "killed", B: "not checked"}, {A: "not checked", B: "survived"}, 0),
         ({A: "killed", B: "not checked"}, {A: "not checked", B: "not checked"}, 2),
         ({A: "killed", B: "not checked"}, {A: "killed"}, 2),
         ({A: "killed", B: "killed"}, {}, 2),
@@ -35,11 +35,12 @@ def _parts(tmp_path: Path, *parts: dict[str, str]) -> list[str]:
 def test_the_verdict_over_two_parts(
     tmp_path: Path, first: dict[str, str], second: dict[str, str], code: int
 ) -> None:
-    assert main(["--allowed", "0", *_parts(tmp_path, first, second)]) == code
+    assert main(_parts(tmp_path, first, second)) == code
 
 
-def test_triaged_survivors_are_allowed(tmp_path: Path) -> None:
-    assert main(["--allowed", "1", *_parts(tmp_path, {A: "survived", B: "killed"})]) == 0
+def test_a_survivor_is_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(_parts(tmp_path, {A: "survived", B: "killed"})) == 0
+    assert f"{A}: survived" in capsys.readouterr().out
 
 
 def test_every_protective_module_is_in_exactly_one_part() -> None:

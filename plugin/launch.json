@@ -2,7 +2,7 @@
   "command": [
     "uvx",
     "--from",
-    "incognito-sql[mcp]==0.2.0",
+    "incognito-sql[mcp]==0.2.1",
     "incognito-sql",
     "project"
   ],
@@ -42,7 +42,7 @@
             "openWorldHint": false,
             "readOnlyHint": true
           },
-          "description": "Say what incognito-sql has set up in this project (the declaration, where its DSN variable is found, whether the database opens) and the next step. Call it first, and again after each step: only a database driver the human installs needs a client restart. `protection_notes`, if there, are for the human: tell them once; the profile is theirs to choose.",
+          "description": "Say what incognito-sql has set up in this project (the declaration, where its DSN variable is found, whether the database opens) and the next step. Call it first, and again after each step; the client is restarted only where a step says so. `protection_notes`, if there, are for the human: tell them once; the profile is theirs to choose.",
           "inputSchema": {
             "properties": {},
             "type": "object",
@@ -72,7 +72,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Write a declaration draft from the database's schema into this project's .incognito-sql folder (if one exists, list its contradictions instead). `dialect` is sqlite, duckdb, postgres, mysql or tsql. A database file: give `database_file` (its path; sqlite or duckdb). A server database: give `dsn_env`, the variable the human set with `secret`. Values are sampled to suggest personal columns, never returned.",
+          "description": "Write a declaration draft from the database's schema into this project's .incognito-sql folder (if one exists, list its contradictions instead). `dialect` is sqlite, duckdb, postgres, mysql or tsql. A database file: give `database_file` (its path; sqlite or duckdb). A server database: give `dsn_env`, the variable the human set with `secret`. The human allows each database once, in their own terminal; until then the answer is `not_allowed` with their command. Values are sampled to suggest personal columns, never returned.",
           "inputSchema": {
             "properties": {
               "dialect": {

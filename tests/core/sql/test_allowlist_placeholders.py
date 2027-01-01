@@ -60,3 +60,11 @@ def test_quoted_dollar_name_is_a_column() -> None:
 
 def test_sqlite_not_indexed_is_rejected() -> None:
     assert decide("SELECT a FROM people NOT INDEXED", "sqlite") == Reason.NODE_NOT_ALLOWED
+
+
+@pytest.mark.parametrize("dialect", ["postgres", "sqlite", "mysql", "duckdb", "tsql"])
+def test_a_rewritten_window_frame_is_a_bound_count_never_computed(dialect: str) -> None:
+    frame = "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN {} PRECEDING AND CURRENT ROW) FROM people"
+    assert decide(frame.format(":p0"), dialect, allow_placeholders=True) is None
+    computed = frame.format("(SELECT 1)")
+    assert decide(computed, dialect, allow_placeholders=True) == Reason.NODE_NOT_ALLOWED

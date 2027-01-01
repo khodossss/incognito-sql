@@ -5,6 +5,8 @@ import os
 import sqlite3
 from pathlib import Path
 
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants
 from incognito_sql.project import actions, dsn
 from incognito_sql.project.live import Live
 from incognito_sql.project.place import Place
@@ -30,6 +32,13 @@ def _clinic(root: Path) -> dict[str, str]:
     return {"CLINIC_DSN": f"sqlite:///{db.as_posix()}"}
 
 
+def _allowed(place: Place, environ: dict[str, str]) -> Grants:
+    """Return the permissions of a human who allowed this project its own database."""
+    grants = Grants(place.root / "home" / "allowed.json")
+    grants.add(KEY, place.config, "CLINIC_DSN", address(environ["CLINIC_DSN"]))
+    return grants
+
+
 def test_a_save_while_the_setup_is_read_is_taken_by_the_next_call(tmp_path: Path) -> None:
     environ = _clinic(tmp_path)
     place = Place(tmp_path)
@@ -44,7 +53,7 @@ def test_a_save_while_the_setup_is_read_is_taken_by_the_next_call(tmp_path: Path
             os.utime(place.config, ns=(stamp + 10**9, stamp + 10**9))
         return dsn.find(name, env_file, environ, lambda _: None)
 
-    live = Live(place, find, lambda: KEY)
+    live = Live(place, find, lambda: KEY, _allowed(place, environ))
     tools = Tools(place, live, "9.9.9", open_browser=lambda _: True)
     assert "Brindle" in tools.query("SELECT city FROM patients", "c1")  # read before the save
     again = tools.query("SELECT city FROM patients", "c1")
@@ -66,7 +75,7 @@ def test_status_speaks_of_the_setup_it_opened(tmp_path: Path) -> None:
             place.config.write_text(opened, encoding="utf-8")
         return dsn.find(name, env_file, environ, lambda _: None)
 
-    live = Live(place, find, lambda: KEY)
+    live = Live(place, find, lambda: KEY, _allowed(place, environ))
     status = json.loads(Tools(place, live, "9.9.9", open_browser=lambda _: True).status())
     assert status["ready"] is True
     assert status["human_sees_more"] is False  # the open setup has no identifier column

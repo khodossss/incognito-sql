@@ -1,6 +1,6 @@
 # Threat model
 
-incognito-sql is an MVP and has not been audited. Found a way for a hidden value to reach
+incognito-sql is an early version and has not been audited. Found a way for a hidden value to reach
 the model? Report it privately: see [SECURITY.md](../SECURITY.md).
 
 The server is one layer; the database login and the OS account it runs as are the others.
@@ -18,7 +18,9 @@ before you rely on it.
    and connect to the database directly, or read a SQLite file whole.
    An agent that can only edit files needs no password: in a project set up by the plugin
    it can change `.incognito-sql/config.yaml`, open a column or loosen the profile, and the
-   server takes the change without a restart. The closed profile
+   server takes the change without a restart. It cannot reach **another database** that way:
+   the server opens only one the human allowed
+   ([below](#which-database-the-server-opens)). The closed profile
    ([docs/deployment.md](deployment.md)) runs the server as another OS user that
    alone holds the secrets and the declaration. `incognito-sql check` looks for the known ways
    around it, from one account at one moment; its `closed` is
@@ -80,6 +82,50 @@ before you rely on it.
 11. **Tables you did not declare.** The declaration hides their columns, not the tables:
     [below](#tables-you-did-not-declare).
 
+## Which database the server opens
+
+The declaration names a variable, and an agent can edit the declaration. So the name alone
+opens nothing: `project`, `serve` and `service` open a database only with a permission the
+human gave in their own terminal, by `allow`, or by `secret` with `--project` or `--config`.
+
+- **What it binds:** one project or config, one variable's name, one address: the system, the
+  server, the port, the database, the login and the parameters after `?`. Another password
+  keeps it; anything else needs a new yes. The command shows the address the driver will use.
+  A database file is bound with the place its links lead to, so a link changed later needs a
+  new yes, and the server opens that place; on a network share links are not followed, and `allow` says so.
+- **Where it is kept:** `~/.config/incognito-sql/allowed.json`, outside every project, signed
+  with a key made from the value key. For `service`, `<config>.allowed.json` in the
+  administrator's folder.
+- **Without it** the agent gets no table names, no counts, no values. The plugin's server also
+  answers the same whether the variable is set or not; `serve` and `service` do not start, and
+  their message to whoever starts them tells the two apart.
+- **An `--env-file` cannot redirect it:** the server takes from it only the named variable, its
+  key and its token, not the variables a driver reads by itself (`PGHOSTADDR`, `TDSHOST`).
+  The same variables in the client's own environment do apply: keep them out of it.
+- **The demo needs none:** a SQLite file that holds the invented shop, row for row.
+- **`revoke`** takes it back: for the plugin's server at the agent's next query, which also
+  closes its cards; for `serve` and `service` at the next start. These two also check the
+  address, links included, only when they start.
+
+What it does not do: an agent with a shell as your OS user goes around it, as it goes around
+the server (item 2). In a database you allowed, an agent that edits the declaration can still
+open a column. `init`, `try`, `assess`, `web` and `login` ask for no permission: you run them,
+and the cards answer only a signed-in human.
+
+**An address that cannot be allowed** is one whose text does not show where the driver goes:
+
+- **another driver** than psycopg, psycopg2, PyMySQL, pymssql, DuckDB or SQLite;
+- **a database file without its whole path**, or with `..` in it;
+- **a parameter after `?` that is not in this table**, since some of them name another server,
+  file or settings, or run SQL on connecting:
+
+| Driver | Parameters it may have |
+|---|---|
+| psycopg, psycopg2 | `host`, `hostaddr`, `port`, `dbname`, `user` (each wins over its own place, and is shown so), `password`, `application_name`, `client_encoding`, `connect_timeout`, `tcp_user_timeout`, `keepalives`, `keepalives_idle`, `keepalives_interval`, `keepalives_count`, `target_session_attrs`, `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslpassword`, `sslcrl`, `sslnegotiation`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `sslsni`, `channel_binding`, `gssencmode`, `require_auth`, `krbsrvname`, `load_balance_hosts` |
+| PyMySQL | `unix_socket`, `password`, `passwd`, `charset`, `use_unicode`, `program_name`, `connect_timeout`, `read_timeout`, `write_timeout`, `ssl_ca`, `ssl_cert`, `ssl_key`, `ssl_key_password`, `ssl_capath`, `ssl_cipher`, `ssl_check_hostname`, `ssl_verify_cert`, `ssl_verify_identity`, `ssl_disabled` |
+| pymssql | `password`, `charset`, `timeout`, `login_timeout`, `tds_version`, `appname`, `encryption`, `read_only` |
+| DuckDB | `threads`, `memory_limit` |
+
 ## Tables you did not declare
 
 The model sees every table and view in the database's default schema that the server's login
@@ -129,21 +175,35 @@ SQLite and DuckDB files are opened read-only (SQLite `mode=ro` with an authorize
 ## Audit log
 
 `<name>.audit.jsonl` gets one JSON line per query: time, outcome, refusal reason, tables
-touched, row count, duration, and for a query that passed the checks its SQL. Once the
-query has spent its budgets, every literal compared with an identifier is replaced by a
-token, also when the database refuses it; a query refused before that (an invalid token,
-a limit, the budget) logs `'?'` in place of such a literal and issues no token. A query
-refused by the checks on its columns and operations logs no SQL. Result rows are never logged.
+touched, row count, duration, and what `audit_sql` in the config keeps of the SQL. Result rows
+are never logged.
 
-**Known in 0.1.0 to 0.2.0:** one kind of refused query still logs its literals as typed. It
-takes a column name that comes twice, from an identifier behind a `*` and from an open column
-(`SELECT x.id FROM (SELECT c.*, p.name ...) x WHERE x.name = '...'`). No data is returned.
+| `audit_sql` | What the line keeps |
+|---|---|
+| `redacted` (default) | the query's shape: keywords, functions, names of your tables and columns, tokens. Every other literal is `'?'` or `?`, every alias `alias_1`, `alias_2` |
+| `none` | no SQL |
+| `full` | the SQL with its literals and aliases as typed. The server warns of it at every start |
 
-**Treat the log as personal data.** Everything else in the logged SQL stays as typed: a
-literal compared with an open column (`WHERE city = '...'`), a literal or a long number in the
-`SELECT` list or a condition, a column alias, some of them also when the query is refused. A
-name or a phone number the model or a human puts there stands in the log in clear. Lock the
-file, name who reads it, and set how long it is kept: the server neither rotates nor deletes it.
+SQL is logged only for a query that passed every check: one refused before that (its columns,
+its operations, a name that comes twice, an invalid token, a limit of the query) logs none.
+Under `redacted`, a query with anything the server does not know to be safe to write logs no SQL
+either, only the rest of its line.
+
+A literal compared with an identifier is never logged as typed, under `full` too. Once the
+query has spent its budgets it is a token, also when the database refuses the query; a query
+over its budget logs `'?'` in its place and issues no token.
+
+**Fixed in 0.2.1, known in 0.1.0 to 0.2.0:** those releases logged the literals of one kind of
+refused query as typed. It takes a column name that comes twice, from an identifier behind a `*`
+and from an open column (`SELECT x.id FROM (SELECT c.*, p.name ...) x WHERE x.name = '...'`). No
+data was returned. Lines they wrote stay as they are: see [old logs](#old-logs).
+
+**Treat the log as sensitive.** By default it still tells who looked at what: tables, columns,
+times, and tokens that repeat for one person. Under `full`, and in every line written before
+0.2.1, it is personal data: a literal compared with an open column (`WHERE city = '...'`), a
+literal in the `SELECT` list and a column alias stand there as typed, a name or a phone number
+among them. Lock the file, name who reads it, and set how long it is kept: the server neither
+rotates nor deletes it.
 
 `masked`
 lists the columns whose cells were masked as looking personal, with the kind seen
@@ -156,16 +216,15 @@ driver's message.
 
 ### Where the log is and who can read it
 
-| Installation | File | Who can read it |
-|---|---|---|
-| Plugin | `.incognito-sql/config.audit.jsonl` in the project | every program of your OS user, your agent included. Its `.gitignore` keeps it out of commits, not out of backups or a synced folder |
-| By hand | `<name>.audit.jsonl` next to the config `<name>.yaml` | the same |
-| [Closed](deployment.md) | the same file in the service's folder | the service's account and administrators |
+- **Plugin:** `.incognito-sql/config.audit.jsonl` in the project. Every program of your OS user can read it, your agent included. Its `.gitignore` keeps it out of commits, not out of backups or a synced folder.
+- **By hand:** `<name>.audit.jsonl` next to the config `<name>.yaml`. The same programs can read it.
+- **[Closed](deployment.md):** the same file in the service's folder. The service's account and administrators can read it.
 
 On Linux and macOS the server sets the file to `0600`: its owner only. On Windows it sets no
 rights: the file takes those of its folder, so lock the folder
 ([how](deployment.md#windows)). The server never sends the log to the model, but an agent that can
-read your files can open it, and a name typed in one conversation then reaches another model.
+read your files can open it, and a name it holds, under `full` or from before 0.2.1, then
+reaches another model.
 
 ### Old logs
 

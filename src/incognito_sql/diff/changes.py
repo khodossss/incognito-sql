@@ -139,6 +139,9 @@ def _settings(old: Declaration, new: Declaration) -> list[Change]:
     ]
     if old.web_enabled != new.web_enabled:  # links make masks comparable; labels carry keys
         found.append(Change(WIDENED, "web_enabled", f"{old.web_enabled} -> {new.web_enabled}"))
+    if old.audit_sql != new.audit_sql:
+        kept = f"{old.audit_sql} -> {new.audit_sql}: what the audit log keeps of the SQL"
+        found.append(Change(CHANGED, "audit_sql", kept))
     found.extend(
         Change(CHANGED, field, "the declaration applies to another database")
         for field in ("dsn_env", "dialect")

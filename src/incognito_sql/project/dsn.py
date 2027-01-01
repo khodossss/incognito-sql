@@ -6,6 +6,7 @@ Then the server's environment, then (Windows) the user's variable as stored now,
 variable `secret` set after the client started is seen without a restart.
 """
 
+import os
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from pathlib import Path
 from incognito_sql.envfile import EnvFileError, load_env_file
 
 PROJECT, ENVIRONMENT, USER = "the project's .env", "the environment", "your user's variables"
+FILE = "the file named in the call"
 
 
 @dataclass(frozen=True)
@@ -26,12 +28,12 @@ class Found:
 
 def find(
     name: str,
-    env_file: Path,
+    env_file: Path | None,
     environ: Mapping[str, str],
     user: Callable[[str], str | None],
 ) -> Found | None:
     """Return the DSN named ``name``, or None when no place holds it."""
-    if env_file.exists():
+    if env_file is not None and env_file.exists():
         values: dict[str, str] = {}
         try:
             load_env_file(env_file, values)
@@ -43,6 +45,12 @@ def find(
         return Found(environ[name], ENVIRONMENT)
     stored = user(name)
     return Found(stored, USER) if stored else None
+
+
+def of_file(dialect: str, path: Path) -> str:
+    """Return a database file's DSN; the file is not looked at (its path may be a network's)."""
+    whole = Path(os.path.abspath(path)).as_posix()  # noqa: PTH100
+    return f"{dialect}:///{whole.replace('%', '%25').replace('?', '%3F')}"
 
 
 def user_value(name: str) -> str | None:

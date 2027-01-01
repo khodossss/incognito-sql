@@ -13,14 +13,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from incognito_sql.allow.grants import Grants, allowed
 from incognito_sql.connect.clients import valid_variable
 from incognito_sql.core.config import Declaration, parse_declaration
 from incognito_sql.core.config.report import protection_warnings
 from incognito_sql.core.pipeline import Gateway
 from incognito_sql.problems import quiet_problem
-from incognito_sql.project.dsn import Found
+from incognito_sql.project.dsn import FILE, Found
 from incognito_sql.project.place import Place
 from incognito_sql.project.serve_cards import ServedCards
+from incognito_sql.project.words import NOT_ALLOWED
 from incognito_sql.serving import StartError, checked_gateway
 
 
@@ -30,7 +32,11 @@ class NotReady(Exception):  # noqa: N818 -- a state the agent is told, not a fai
 
 @dataclass(frozen=True)
 class Setup:
-    """What the project holds now: the declaration, where its DSN was found, its bytes' hash."""
+    """What the project holds now: the declaration, its DSN and the hash of its bytes.
+
+    ``found`` is a DSN the human allowed this project to open. One that is not allowed is
+    None, as one that is not set: the agent must not learn which of the two it is.
+    """
 
     decl: Declaration | None
     problem: str | None
@@ -54,9 +60,10 @@ class Live:
         place: Place,
         find: Callable[[str, Path], Found | None],
         key: Callable[[], bytes],
+        grants: Grants,
     ) -> None:
-        """Hold the project's place, how to find a DSN by name and how to load the key."""
-        self._place, self._find, self._key = place, find, key
+        """Hold the project's place, how to find a DSN and load the key, the permissions."""
+        self._place, self._find, self._key, self._grants = place, find, key, grants
         self._lock = threading.Lock()
         self._open: _Open | None = None
 
@@ -74,11 +81,25 @@ class Live:
         digest = hashlib.sha256(raw).hexdigest()
         if not valid_variable(decl.dsn_env):
             return Setup(decl, "the declaration's dsn_env must be a variable's NAME", None, digest)
-        return Setup(decl, None, self._find(decl.dsn_env, self._place.env_file), digest)
+        try:
+            found = self.find(decl.dsn_env, decl.dialect)
+        except (RuntimeError, ValueError) as exc:  # the key's fixed, safe lines
+            return Setup(decl, str(exc), None, digest)
+        return Setup(decl, None, found, digest)
 
-    def find(self, name: str, env_file: Path) -> Found | None:
-        """Find a DSN by its variable's name, as the setup does."""
-        return self._find(name, env_file)
+    def find(self, name: str, dialect: str, dsn: str | None = None) -> Found | None:
+        """Return the DSN named ``name`` (or ``dsn``, a file's) if the project may open it.
+
+        The key comes first, so its failure does not tell a variable that is set from one
+        that is not: RuntimeError or ValueError, as `load_key` raises them.
+        """
+        key = self._key()
+        found = self._find(name, self._place.env_file) if dsn is None else Found(dsn, FILE)
+        config = self._place.config
+        if found is None:
+            return None
+        opens = allowed(self._grants, key, config, name, dialect, found.dsn)
+        return None if opens is None else Found(opens, found.source)
 
     def gateway(self) -> Gateway:
         """Return the gateway for the setup as it is now, reopened if it changed."""
@@ -120,8 +141,8 @@ class Live:
         if setup.problem is not None:
             raise NotReady(setup.problem)
         if setup.found is None:
-            msg = f"the variable {setup.decl.dsn_env} is not set"
-            raise NotReady(msg)
+            self._close()  # what was open under a permission taken back, its cards too
+            raise NotReady(NOT_ALLOWED)
         stamp = (setup.digest, hashlib.sha256(setup.found.dsn.encode()).hexdigest())
         if self._open is not None and self._open.stamp == stamp:
             self._open.cards.serve()  # not served yet: their port may be free by now

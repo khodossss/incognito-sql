@@ -18,15 +18,24 @@ from incognito_sql.init.scaffold import scaffold
 from incognito_sql.problems import quiet_problem
 from incognito_sql.project import dsn as dsns
 from incognito_sql.project.place import FIRST_PORT, PORTS, Place
+from incognito_sql.setup.model import FILE_DIALECTS
 from incognito_sql.web.run import bind_local
 
 DEMO_DSN = "INCOGNITO_DEMO_DSN"
 FILE_DSN = "INCOGNITO_DB_DSN"
-_FILE_DIALECTS = {"sqlite": "sqlite:///", "duckdb": "duckdb:///"}
 
 
 class ActionError(Exception):
     """The action did not run; the message is one safe line."""
+
+
+class NotAllowed(Exception):  # noqa: N818 -- a state the agent is told, not a failure
+    """The human has not allowed the project to open the database under ``name``."""
+
+    def __init__(self, name: str) -> None:
+        """Hold the variable's name."""
+        super().__init__(name)
+        self.name = name
 
 
 @dataclass(frozen=True)
@@ -86,14 +95,25 @@ def draft_declaration(  # noqa: PLR0913 -- the tool's own arguments
     *,
     dsn_env: str | None,
     database_file: Path | None,
-    find: Callable[[str, Path], dsns.Found | None],
+    find: Callable[[str, str, str | None], dsns.Found | None],
     sample: bool = True,
 ) -> Draft:
-    """Write a declaration draft from the database's schema, or list its contradictions."""
+    """Write a declaration draft from the database's schema, or list its contradictions.
+
+    ``find`` returns the DSN of a variable, or the one given, if the project may open it.
+    Raises ``NotAllowed`` otherwise, before the database or the file is touched.
+    """
     if dialect not in DIALECTS:
         msg = f"dialect is one of {', '.join(DIALECTS)}"
         raise ActionError(msg)
-    name, dsn = _dsn(place, dialect, dsn_env, database_file, find)
+    name, asked = _asked(dialect, dsn_env, database_file)
+    try:
+        opens = find(name, dialect, asked)
+    except (RuntimeError, ValueError) as exc:  # the key's fixed, safe lines
+        raise ActionError(str(exc)) from None
+    if opens is None:
+        raise NotAllowed(name)
+    dsn = opens.dsn
     try:
         catalog, samples, missed = inspect_database(dsn, dialect, use_sample=sample)
     except StepError as exc:
@@ -109,8 +129,8 @@ def draft_declaration(  # noqa: PLR0913 -- the tool's own arguments
     text += f"web_port: {port}\n"
     try:
         place.prepare()
-        if database_file is not None:  # kept only with the draft that names it
-            dsns.keep(place.env_file, name, dsn)
+        if asked is not None:  # as it was allowed; kept only with the draft that names it
+            dsns.keep(place.env_file, name, asked)
         place.config.write_text(text, encoding="utf-8")
     except OSError as exc:
         msg = f"cannot write the declaration: {type(exc).__name__}"
@@ -124,32 +144,17 @@ def draft_declaration(  # noqa: PLR0913 -- the tool's own arguments
     return Draft(place.config, True, text, found)  # noqa: FBT003
 
 
-def _dsn(
-    place: Place,
-    dialect: str,
-    dsn_env: str | None,
-    database_file: Path | None,
-    find: Callable[[str, Path], dsns.Found | None],
-) -> tuple[str, str]:
-    """Return the DSN's variable name and the DSN; nothing is written here."""
+def _asked(dialect: str, dsn_env: str | None, database_file: Path | None) -> tuple[str, str | None]:
+    """Return the variable's name and, for a database file, its DSN; nothing is looked up."""
     if dsn_env is not None and not valid_variable(dsn_env):  # a DSN, perhaps: never repeated
         msg = "dsn_env takes a variable's NAME in upper case (e.g. SHOP_DSN)"
         raise ActionError(msg)
     if database_file is not None:
-        prefix = _FILE_DIALECTS.get(dialect)
-        if prefix is None:
+        if dialect not in FILE_DIALECTS:
             msg = "database_file is for sqlite or duckdb; other databases take dsn_env"
             raise ActionError(msg)
-        if not database_file.is_file():
-            msg = "database_file is no file"
-            raise ActionError(msg)
-        dsn = prefix + database_file.resolve().as_posix()
-        return dsn_env or FILE_DSN, dsn
+        return dsn_env or FILE_DSN, dsns.of_file(dialect, database_file)
     if not dsn_env:
         msg = "give dsn_env, the variable the human set with `secret`, or database_file"
         raise ActionError(msg)
-    found = find(dsn_env, place.env_file)
-    if found is None:
-        msg = f"the variable {dsn_env} is not set: the human sets it with `secret` first"
-        raise ActionError(msg)
-    return dsn_env, found.dsn
+    return dsn_env, None

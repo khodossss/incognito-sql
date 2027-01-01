@@ -18,7 +18,10 @@ from typing import Any
 import pytest
 
 from bench.dbms import Database
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants, user_file
 from incognito_sql.connect.clients import DRIVERS
+from incognito_sql.project.place import Place
 
 from .conftest import CONFIG, KEY
 
@@ -103,7 +106,19 @@ def launched(
 def plugin(backend: Database, wheel: Path, tmp_path: Path) -> Iterator[Plugin]:
     extras = ",".join(["mcp", *([DRIVERS[backend.dialect]] if backend.dialect in DRIVERS else [])])
     named = f"incognito-sql[{extras}] @ {wheel.as_uri()}"
+    home = tmp_path / "home"  # the permission is kept there; uv keeps its own cache
+    cache = subprocess.run(
+        ["uv", "cache", "dir"],  # noqa: S607
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout.strip()
+    grants = Grants(home / user_file().relative_to(Path.home()))
+    grants.add(KEY, Place(tmp_path).config, "INCOGNITO_TEST_DSN", address(backend.url))
     env = os.environ | {
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "UV_CACHE_DIR": cache,
         "CLAUDE_PROJECT_DIR": str(tmp_path),
         "INCOGNITO_TEST_DSN": backend.url,
         "INCOGNITO_SQL_KEY": base64.b64encode(KEY).decode(),

@@ -1,5 +1,6 @@
 """What the protection profiles of a declaration open, said to the operator."""
 
+from incognito_sql.core.config.audit_sql import FULL_WARNING, AuditSql
 from incognito_sql.core.config.model import Declaration
 from incognito_sql.core.config.protection import (
     DEFAULT,
@@ -28,6 +29,8 @@ def protection_lines(decl: Declaration) -> list[str]:
         series = series or not beyond.issuperset(opens(ops))
     if series:
         lines.append(_series_warning(decl))
+    if decl.audit_sql is AuditSql.FULL:
+        lines.append(FULL_WARNING)
     return lines + _unlimited_warnings(decl)
 
 

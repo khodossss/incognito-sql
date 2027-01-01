@@ -9,7 +9,7 @@ from incognito_sql.core.config import Declaration, load_declaration
 from incognito_sql.core.db import make_engine
 from incognito_sql.core.sql.catalog import Catalog, reflect
 from incognito_sql.drivers import driver_problem
-from incognito_sql.envfile import EnvFileError, load_env_file
+from incognito_sql.envfile import EnvFileError, take_env_file
 from incognito_sql.mcp.refusals import guidance
 from incognito_sql.problems import quiet_problem
 from incognito_sql.trial.verdict import Verdict, verdict
@@ -50,17 +50,17 @@ def run_try(config: Path, env_file: Path | None, sql: str) -> int:
 
 
 def _opened(config: Path, env_file: Path | None) -> tuple[Declaration, Catalog]:
-    """Load the secrets file and the config, and read the database's schema."""
-    try:
-        if env_file is not None:
-            load_env_file(env_file, os.environ)
-    except EnvFileError:  # its message names the file as typed: a secret, perhaps
-        msg = "cannot read the --env-file"
-        raise _NotTried(msg) from None
+    """Load the config and the secrets file, and read the database's schema."""
     try:
         decl = load_declaration(config)
     except Exception as exc:  # noqa: BLE001 -- file, YAML or schema: any is a bad config
         msg = f"cannot read the config: {quiet_problem(exc)}"
+        raise _NotTried(msg) from None
+    try:
+        if env_file is not None:
+            take_env_file(env_file, os.environ, decl.dsn_env)
+    except EnvFileError:  # its message names the file as typed: a secret, perhaps
+        msg = "cannot read the --env-file"
         raise _NotTried(msg) from None
     dsn = os.environ.get(decl.dsn_env)
     if not dsn:

@@ -151,8 +151,7 @@ def test_a_query_refused_before_the_database_spends_nothing(
     assert gw.query(late, CONN)["error"] == "invalid_token"  # the binder, past the policy
     assert _tokens(world) == before  # no token was issued for the refused literal
     line = json.loads(world.audit.read_text(encoding="utf-8").splitlines()[-1])
-    assert "Zqno" not in line["sql_tokenized"]
-    assert not TOKEN.search(line["sql_tokenized"].replace("tk_aaaaaaaaaaaaaaaa", ""))
+    assert line["sql_tokenized"] is None  # refused before the second check passed
     probe = "SELECT id FROM people WHERE full_name = 'Anna Ivanova' AND full_name > 'M'"
     assert "rows" in gw.query(probe, CONN)  # both budgets are as before the refused query
 

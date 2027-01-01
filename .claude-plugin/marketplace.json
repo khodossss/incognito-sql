@@ -1,5 +1,6 @@
 {
   "name": "incognito-sql",
+  "description": "Incognito SQL for Claude Code",
   "owner": {
     "name": "khodossss"
   },
@@ -7,8 +8,8 @@
     {
       "name": "incognito-sql",
       "source": "./plugin",
-      "description": "Give your AI agent access to your database and keep personal data private: columns you declare personal come back as tokens or stay hidden, open columns as they are.",
-      "version": "0.2.0"
+      "description": "Let AI agents query your database. Values in columns you mark as personal are replaced with tokens or hidden before results reach the model.",
+      "version": "0.2.1"
     }
   ]
 }

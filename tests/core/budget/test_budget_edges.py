@@ -1,5 +1,7 @@
 """What one probe costs, and what a full budget still lets through."""
 
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -37,3 +39,12 @@ def test_a_query_without_probes_passes_a_lowered_probe_budget(tmp_path: Path) ->
     with pytest.raises(Rejection):
         lowered.spend("c1", [], NOW, probes=1)
     lowered.close()
+
+
+def test_a_query_without_probes_leaves_no_row_of_probes(tmp_path: Path) -> None:
+    path = tmp_path / "b.db"
+    budget = LiteralBudget(path, Cipher(bytes(range(32))), Limits())
+    budget.spend("c1", ["Zqa"], NOW)
+    budget.close()
+    with closing(sqlite3.connect(path)) as con:
+        assert con.execute("SELECT COUNT(*) FROM probe_spend").fetchone() == (0,)

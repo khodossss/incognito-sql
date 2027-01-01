@@ -54,10 +54,11 @@ def test_a_desc_key_may_hold_null(tmp_path: Path) -> None:
     with engine.begin() as con:
         con.exec_driver_sql("CREATE TABLE down (id INTEGER PRIMARY KEY DESC, x TEXT)")
         con.exec_driver_sql("CREATE TABLE norow (id INTEGER PRIMARY KEY, x TEXT) WITHOUT ROWID")
+        con.exec_driver_sql("CREATE TABLE said (id INTEGER PRIMARY KEY /* WITHOUT ROWID */)")
         con.exec_driver_sql("INSERT INTO down VALUES (NULL, 'a'), (NULL, 'b')")
         with pytest.raises(sa.exc.IntegrityError):  # WITHOUT ROWID keys are NOT NULL
             con.exec_driver_sql("INSERT INTO norow VALUES (NULL, 'a')")
     catalog = reflect(engine, "sqlite")
     engine.dispose()
-    assert catalog.keys == {"down": ("id",), "norow": ("id",)}
-    assert catalog.null_free == {"norow"}
+    assert catalog.keys == {"down": ("id",), "norow": ("id",), "said": ("id",)}
+    assert catalog.null_free == {"norow"}  # "said": the words are enough to not vouch for it

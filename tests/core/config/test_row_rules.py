@@ -87,3 +87,10 @@ def test_a_hidden_cell_in_a_condition_is_found_in_quotes(
     with pytest.raises(ValidationError) as exc:
         load_declaration(write_yaml(dialect=dialect, columns=COLUMNS, row_rules=rules))
     assert "reads a column a row rule hides" in str(exc.value)
+
+
+def test_a_dropped_row_hides_no_column_named_star(write_yaml: Writer) -> None:
+    columns = {"people": {"id": "open", "*": "open"}}
+    rules = _rule(hide="*", where='"*" = 1')
+    path = write_yaml(dialect="postgres", columns=columns, row_rules=rules)
+    assert load_declaration(path).row_rules[0].hide == "*"

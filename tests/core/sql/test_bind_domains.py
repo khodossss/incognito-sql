@@ -33,6 +33,8 @@ CHECKS: list[tuple[Domain, str, object]] = [
     (INT64, "9223372036854775807", (1 << 63) - 1),
     (INT64, "9223372036854775808", None),
     (INT64, "-9223372036854775808", -(1 << 63)),
+    (INT64, "0e80", 0),
+    (INT64, "0e81", None),  # an exponent past the bound, whatever the digits
     (Decimals(10, 0), "5.00", Decimal(5)),
     (Decimals(10, 0), "5.50", None),
     (Decimals(10, 0), "9999999999", Decimal(9999999999)),

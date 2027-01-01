@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from incognito_sql import drivers
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants
 from incognito_sql.core.db import DriverError, make_engine
 from incognito_sql.drivers import EXTRAS, driver_problem
 from incognito_sql.init.run import StepError, inspect_database
@@ -24,7 +26,7 @@ DSNS = {
     "postgres": f"postgresql+psycopg://ann:{SECRET}@db.example.test/shop",
     "mysql": f"mysql+pymysql://ann:{SECRET}@db.example.test/shop",
     "tsql": f"mssql+pymssql://ann:{SECRET}@db.example.test/shop",
-    "duckdb": f"duckdb:///{SECRET}.duckdb",
+    "duckdb": f"duckdb:///{(Path.cwd() / SECRET).as_posix()}.duckdb",  # a whole path only
 }
 type Has = Callable[..., None]
 
@@ -167,8 +169,9 @@ def test_no_way_in_repeats_the_connection_string(
     said.append(str(step.value))
 
     place = Place(tmp_path)
-    env = {"SHOP_DSN": url}
-    live = Live(place, lambda n, f: dsn.find(n, f, env, lambda _: None), lambda: bytes(32))
+    env, grants = {"SHOP_DSN": url}, Grants(tmp_path / "home" / "allowed.json")
+    grants.add(bytes(32), place.config, "SHOP_DSN", address(url))
+    live = Live(place, lambda n, f: dsn.find(n, f, env, lambda _: None), lambda: bytes(32), grants)
     tools = Tools(place, live, "9.9.9")
     said.append(tools.draft(dialect, "SHOP_DSN"))
     place.prepare()

@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 from sqlalchemy import Engine
 from sqlglot import exp
 
-from incognito_sql.core.audit import AuditLog, tokenize_sql_for_audit
+from incognito_sql.core.audit import AuditLog
+from incognito_sql.core.audit_sql import logged_sql
 from incognito_sql.core.budget import LiteralBudget, Spend
 from incognito_sql.core.config import Declaration
 from incognito_sql.core.describe import describe
@@ -24,7 +25,7 @@ from incognito_sql.core.sql.catalog import reflect
 from incognito_sql.core.sql.lineage import Lineage
 from incognito_sql.core.sql.origin import read_columns
 from incognito_sql.core.sql.parse import parse
-from incognito_sql.core.sql.policy import enforce
+from incognito_sql.core.sql.policy import PolicyResult, enforce
 from incognito_sql.core.sql.resolve import qualify_tree
 from incognito_sql.core.sql.rewrite import prepare
 from incognito_sql.core.sql.row_mask import unruled_readers
@@ -140,6 +141,14 @@ class Gateway:
             self._rate.close()
         self._engine.dispose()
 
+    def _logged(
+        self, tree: exp.Expr, policy: PolicyResult, store: TokenStore | None, now: datetime
+    ) -> str | None:
+        decl = self._decl
+        return logged_sql(
+            decl.audit_sql, tree, policy, store, self._catalog, now=now, dialect=decl.dialect
+        )
+
     def _answer(
         self, sql: str, connection_id: str, now: datetime, trace: _Trace
     ) -> dict[str, object]:
@@ -152,10 +161,11 @@ class Gateway:
         )
         trace.columns = read_columns(qualified, Lineage(qualified, self._catalog, decl))
         policy = enforce(qualified, self._catalog, decl)
-        trace.sql_tokenized = tokenize_sql_for_audit(
-            qualified, policy, None, now, dialect=decl.dialect
-        )
         prepared = prepare(qualified, policy, self._store, self._catalog, decl, now)
+        # Only now: `prepare` checks the query again, with every `*` expanded, and that check
+        # may tell more than the first. Until both agree on what each literal is compared
+        # with, a line that quotes the SQL could quote a person's name.
+        trace.sql_tokenized = self._logged(qualified, policy, None, now)
         trace.columns = sorted(set(trace.columns) | {o for o in prepared.origins if o})
         # The budgets right before the database: a query refused earlier (a limit, a
         # stored form that cannot be bound) tells nothing of the data and spends nothing;
@@ -168,9 +178,7 @@ class Gateway:
             exact=[str(lit.this) for lit in policy.probe_literals],
             probes=policy.probes,
         )
-        trace.sql_tokenized = tokenize_sql_for_audit(
-            qualified, policy, self._store, now, dialect=decl.dialect
-        )
+        trace.sql_tokenized = self._logged(qualified, policy, self._store, now)
         rows = execute(self._engine, prepared, decl.limits)
         trace.row_count = len(rows.rows)
         if not decl.web_enabled:

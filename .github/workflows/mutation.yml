@@ -4,7 +4,9 @@ name: mutation
 # mutant is a small break of the protection; a survivor is a break the tests would miss.
 # Linux only (mutmut forks). Started by hand when the protection logic changes; not part
 # of the PR gate. Split into parts, as one job may last six hours at most; `verdict` joins
-# them and fails when any mutant was left undecided.
+# them and fails when any mutant was left undecided. Whether the survivors may stay is said
+# by `bench.mutation` over two runs of `tools.mutation_local`, which records what each was a
+# run of; this workflow does not, and its result alone releases nothing.
 on:
   workflow_dispatch:
     inputs:
@@ -25,8 +27,6 @@ permissions:
   contents: read
 
 env:
-  # Survivors of the last triaged run: equivalent mutants and dead code; more is a new gap.
-  MAX_SURVIVORS: 192
   UV_PYTHON: "3.13"
   UV_PYTHON_PREFERENCE: only-managed  # uv's own build: its SQLite is the one the tests expect
 
@@ -81,8 +81,7 @@ jobs:
       - name: Survivors, and whether every mutant was decided
         run: |
           set -o pipefail
-          uv run python -m bench.mutants --allowed "$MAX_SURVIVORS" parts/*.txt \
-            | tee mutation-results.txt
+          uv run python -m bench.mutants parts/*.txt | tee mutation-results.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

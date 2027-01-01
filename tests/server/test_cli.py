@@ -70,6 +70,7 @@ def test_failed_open_is_one_line_without_the_dsn(
 ) -> None:
     dsn = f"sqlite:///{world.db.parent / 'Zzmissing.db'}"
     monkeypatch.setenv(DSN_ENV, dsn)
+    world.allow(dsn)
     err = _start_error(capsys, world, 1)
     assert "cannot open the database" in err
     assert "zzmissing" not in err.casefold()

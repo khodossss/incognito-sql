@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from incognito_sql.allow.grants import Grants, user_file
 from incognito_sql.connect.release import release
 from incognito_sql.core.tokens.crypto import load_key
 from incognito_sql.project import dsn
@@ -27,7 +28,12 @@ def add_project_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
 def run_project() -> int:
     """Serve the project the client names, until the client closes stdin."""
     place = Place.of(os.environ, Path.cwd())
-    live = Live(place, lambda name, env: dsn.find(name, env, os.environ, dsn.user_value), load_key)
+    live = Live(
+        place,
+        lambda name, env: dsn.find(name, env, os.environ, dsn.user_value),
+        load_key,
+        Grants(user_file()),
+    )
     # The MCP SDK is the optional extra `[mcp]`: only the servers need it.
     from incognito_sql.mcp.project import build_server  # noqa: PLC0415
 

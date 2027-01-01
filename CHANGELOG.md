@@ -8,6 +8,55 @@ All notable changes to incognito-sql are listed here. The format follows
 are when the stage was finished. Numbers from the benchmark are in
 [docs/benchmark.md](docs/benchmark.md), not here.
 
+## [0.2.1] - 2027-01-01
+
+### Security
+
+- **The server opens only a database the human allowed.** Before, an agent that edited the
+  declaration could name any variable of the environment, and the server opened that database;
+  with the plugin, `draft_declaration` showed its tables and columns without any edit. Now the
+  human allows each database once, in their own terminal, with the new `allow`, or with `secret`
+  and `--project` or `--config`; `revoke` takes it back. **An existing setup asks once after the
+  upgrade**: see [docs/upgrading.md](docs/upgrading.md).
+- **An `--env-file` gives only the database's variable, the key and the token.** Before, it could
+  also set a variable that a driver reads by itself, such as `PGHOSTADDR`, and so send the login
+  and its password to another server.
+
+### Changed
+
+- **The audit log no longer keeps what was typed into a query.** By default a line holds the
+  query's shape: keywords, functions, the names of your tables and columns, and tokens. Other
+  literals become `'?'` or `?`, aliases `alias_1`, `alias_2`. What the server does not know to be
+  safe to write is left out with the whole SQL. Lines already written are not changed. A script
+  that reads literals out of `sql_tokenized` needs `audit_sql: full`.
+
+- The plugin's cards: a name, an icon and one text in Claude Code and Codex, and a new summary on
+  PyPI. The plugin keeps its name `incognito-sql`, so an installed one updates as before.
+
+### Added
+
+- `server.json` and the `mcp-name` line in the README, for the official MCP Registry.
+- The config key `audit_sql`: `redacted` (the default), `none` (no SQL in the log) or `full`
+  (literals and aliases as typed, as before). `full` is warned of at every start and by `check`,
+  since the log then holds personal data. 0.2.0 refuses a config with this key: remove it before
+  going back.
+
+### Fixed
+
+- On DuckDB and SQL Server a text column compared with a quoted text (`note = 'a'`, `<>`, `<`,
+  `IN`, `BETWEEN`, `CASE`, `COALESCE`) is answered again beside a `hide: "*"` rule, under every
+  profile, and under `strict` inside `EXISTS`, `IN (SELECT ...)`, a scalar subquery or a `WITH`
+  query. The second check of a query did not know that the value it had bound was text, and
+  refused it (`hidden_rows`, `fallible_subquery`). A text column compared directly with a
+  number is refused as before.
+- The audit log could hold a literal in clear that the query compared with an identifier. It
+  took a query where one name comes twice, from an identifier behind a `*` and from an open
+  column (`SELECT x.id FROM (SELECT c.*, p.name ...) x WHERE x.name = '...'`). The query was
+  refused and no data was returned, but its line kept the name as the model had typed it. All
+  releases from 0.1.0 to 0.2.0 did this. Now a query logs its SQL only once it has passed every
+  check, so one refused for an invalid token or a limit of the query logs no SQL either. Lines
+  already written stay as they are: treat an older log as personal data.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

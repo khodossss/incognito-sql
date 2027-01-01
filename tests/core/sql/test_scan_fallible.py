@@ -85,3 +85,10 @@ def test_a_constant_that_may_fail_on_some_rows_only_is_refused(
 ) -> None:
     sql = EXISTS.format(f"o.id = 1 AND {constant} = 1")
     assert policy(sql, dialect) == Reason.FALLIBLE_SUBQUERY
+
+
+@pytest.mark.parametrize("dialect", DIALECTS)
+def test_exists_over_an_expression_may_stop_early(policy: PolicyRun, dialect: str) -> None:
+    # No SELECT between the division and EXISTS says that every row is read.
+    result = policy("SELECT id FROM orders WHERE EXISTS(id / id)", dialect)
+    assert result == Reason.FALLIBLE_SUBQUERY

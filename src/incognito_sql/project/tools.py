@@ -7,6 +7,7 @@ and columns, counts, the next step; never a DSN, a key, a sign-in code or a valu
 import json
 import webbrowser
 from collections.abc import Callable
+from pathlib import Path
 
 from incognito_sql.core.config import ColumnClass
 from incognito_sql.core.config.report import protection_warnings
@@ -14,7 +15,7 @@ from incognito_sql.mcp.refusals import explained
 from incognito_sql.project import actions
 from incognito_sql.project.live import Live, NotReady
 from incognito_sql.project.place import Place
-from incognito_sql.project.words import FIX, OFFER, READY, REVIEW, secret_step, start
+from incognito_sql.project.words import FIX, OFFER, READY, REVIEW, allow_step, start
 from incognito_sql.web.run import HOST
 
 
@@ -63,12 +64,11 @@ class Tools:
             "protection": setup.decl.protection if setup.decl is not None else None,
         } | ({"protection_notes": notes} if notes else {})
         if setup.decl is None and setup.problem is None:
-            return _json(info | {"ready": False, "next": start(self._run)})
+            return _json(info | {"ready": False, "next": start(self._run, self._place.root)})
         if setup.problem is not None:
             return _json(info | {"ready": False, "problem": setup.problem, "next": FIX})
         if setup.found is None and setup.decl is not None:
-            nxt = secret_step(self._run, setup.decl.dsn_env)
-            return _json(info | {"ready": False, "next": nxt})
+            return _json(info | {"ready": False, "next": self._allow(setup.decl.dsn_env)})
         try:
             decl, cards = self._live.served()  # one look: the open setup and its cards
         except NotReady as exc:
@@ -84,6 +84,9 @@ class Tools:
                 "next": READY + OFFER if more else READY,
             }
         )
+
+    def _allow(self, name: str, dialect: str = "", file: Path | None = None) -> str:
+        return allow_step(self._run, name, self._place.root, dialect, file)
 
     def create_demo(self) -> str:
         """Write the invented shop into the project and set it up."""
@@ -107,17 +110,21 @@ class Tools:
         sample: bool = True,
     ) -> str:
         """Write the declaration draft from the database's schema, or list contradictions."""
+        # A relative path is the project's: the server's own folder is the plugin's.
+        file = self._place.root / database_file if database_file else None
         try:
             done = actions.draft_declaration(
                 self._place,
                 actions.free_port(self._place),
                 dialect,
                 dsn_env=dsn_env,
-                # A relative path is the project's: the server's own folder is the plugin's.
-                database_file=self._place.root / database_file if database_file else None,
+                database_file=file,
                 find=self._live.find,
                 sample=sample,
             )
+        except actions.NotAllowed as exc:
+            nxt = self._allow(exc.name, dialect, file)
+            return _json({"error": "not_allowed", "retry": "ask_user", "next": nxt})
         except actions.ActionError as exc:
             return _json({"error": str(exc)})
         if not done.written:

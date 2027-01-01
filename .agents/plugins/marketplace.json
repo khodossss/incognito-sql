@@ -1,7 +1,7 @@
 {
   "name": "incognito-sql",
   "interface": {
-    "displayName": "incognito-sql"
+    "displayName": "Incognito SQL"
   },
   "plugins": [
     {

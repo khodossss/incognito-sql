@@ -3,6 +3,8 @@
 incognito-sql keeps personal values away from an LLM agent. A way around that is a
 vulnerability, and we want to hear about it before anyone else does.
 
+Incognito SQL has not been independently audited.
+
 ## What counts
 
 - Any path by which a value of an identifier, secret, free-text or undeclared column
@@ -18,12 +20,13 @@ way to exploit one of them more than it says is in scope.
 
 ## The audit log is sensitive
 
-The audit log is stored in plain text and may contain personal data entered directly into
-SQL queries by you or your AI agent. Treat it as sensitive data, and never attach it to a
-report or an issue.
+By default the audit log keeps queries without the values typed into them. With
+`audit_sql: full`, it keeps most of them as typed, in plain text; so did every version before
+0.2.1, and an update does not change the lines already written. **Treat the log as sensitive
+data either way**, and never attach it to a report or an issue.
 [Where it is, who can read it, and what to do with old logs](docs/threat-model.md#where-the-log-is-and-who-can-read-it).
 
-That the log holds such text is known and is not a vulnerability by itself. The log being
+That a log written before 0.2.1 or under `full` holds such text is known and is not a vulnerability by itself. The log being
 readable by a user it was not created for is one, and so is a value from a protected column
 that nobody typed.
 
@@ -36,7 +39,7 @@ Include the version (`pip show incognito-sql`, or the commit), the DBMS, the rel
 of the field declaration, and the SQL or steps that show the value. Invented data only,
 please: never send real personal data.
 
-## What happens next
+## Credit and versions
 
-You get a reply, a fix in a patch release, and credit in the release notes unless you ask
-otherwise. Only the latest release is fixed.
+Only the latest release is fixed. You are credited in the release notes unless you ask
+otherwise.

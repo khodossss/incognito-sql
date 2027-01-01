@@ -110,7 +110,7 @@ def text(version: str | None) -> str:
     return f"""---
 name: {NAME}
 description: Set up incognito-sql, the MCP server that gives an agent access to a \
-database and keeps personal data private. Columns declared personal come back as tokens or \
+database. Columns declared personal come back as tokens or \
 stay hidden; open columns are returned as they are. Use when the user asks to \
 connect a database through incognito-sql, to try its demo, to hide personal data from the \
 agent while it writes SQL, or to change what an incognito-sql declaration hides.

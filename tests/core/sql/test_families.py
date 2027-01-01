@@ -116,3 +116,21 @@ def test_offset_without_limit_is_refused_at_parse(dialect: str, sql: str) -> Non
 @pytest.mark.parametrize("dialect", ["postgres", "duckdb"])
 def test_offset_without_limit_parses_elsewhere(dialect: str) -> None:
     assert parse("SELECT id FROM orders ORDER BY id OFFSET 1", dialect, Limits()) is not None
+
+
+@pytest.mark.parametrize("dialect", DIALECTS)
+def test_a_union_inside_a_value_is_refused_for_what_it_mixes(
+    policy: PolicyRun, dialect: str
+) -> None:
+    mixed = "SELECT full_name FROM people UNION SELECT id FROM orders"
+    sql = f"SELECT ({mixed}) AS a FROM orders UNION SELECT customer_name FROM orders"  # noqa: S608
+    assert policy(sql, dialect) is Reason.PII_JOIN_WITH_OPEN
+
+
+def test_a_computed_value_has_the_unknown_family() -> None:
+    tree = qualify_tree(
+        parse("SELECT 1 + 1 AS n FROM people", "postgres", Limits()), CATALOG, "postgres"
+    )
+    value = tree.find(exp.Add)
+    assert value is not None
+    assert value_families(value, Lineage(tree, CATALOG, DECL), CATALOG) == {""}

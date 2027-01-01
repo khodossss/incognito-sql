@@ -1,10 +1,11 @@
 """Opening the parts that live next to a config: gateway, token store, card web."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from pathlib import Path
 
 from sqlalchemy.engine import URL, make_url
 
+from incognito_sql.allow.address import NoAddressError, address
 from incognito_sql.core.audit import AuditLog
 from incognito_sql.core.audit_chain import Anchor, Chain
 from incognito_sql.core.budget import LiteralBudget
@@ -20,8 +21,11 @@ from incognito_sql.web.run import WebParts, open_web
 def token_domain(cipher: Cipher, dsn: str) -> str:
     """Name the database for the token store: keyed digest of the DSN without its password.
 
-    A password rotation keeps the domain, so issued tokens stay valid.
+    A password rotation keeps the domain, so issued tokens stay valid. A database file counts
+    by the place it was resolved to: `serve` opens that one, `web` the address as typed.
     """
+    with suppress(NoAddressError):  # `web` asks for no permission: any address has a domain
+        dsn = address(dsn).opens
     url = make_url(dsn)
     bare = URL.create(
         url.drivername, url.username, None, url.host, url.port, url.database, url.query

@@ -75,7 +75,7 @@ CLOSED = Case(
             "dbfile",
             Who.ADMIN,
             "As an administrator: move the database file into {folder}, then type "
-            "{dialect}:///<its path in the folder> as the variable's value.",
+            "{dialect}:///<its whole path> as the variable's value.",
             run=("secret", "{var}", "--env-file", _SECRETS),
             writes=(_SECRETS, "{folder}"),
             when=lambda a: a.get("dialect") in FILE_DIALECTS,
@@ -129,6 +129,22 @@ CLOSED = Case(
                 hint="the scaffold's columns, with the class init suggests",
             ),
             writes=("{folder}/{name}.yaml",),
+        ),
+        Step(
+            "allow",
+            Who.ADMIN,
+            "As an administrator: read the address it shows and let the service open that "
+            "database. The permission is kept in {folder}.",
+            run=(
+                "allow",
+                "{var}",
+                "--config",
+                "{folder}/{name}.yaml",
+                "--env-file",
+                _SECRETS,
+                "--service",
+            ),
+            writes=("{folder}/{name}.allowed.json",),
         ),
         Step(
             "service",

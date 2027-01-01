@@ -4,7 +4,7 @@ from types import MappingProxyType
 
 import pytest
 
-from incognito_sql.core.config import Limits
+from incognito_sql.core.config import ColumnClass, Limits
 from incognito_sql.core.config.row_rules import RowRule
 from incognito_sql.core.errors import Reason, Rejection
 from incognito_sql.core.sql.allowlist import check_nodes
@@ -83,3 +83,29 @@ def test_a_key_a_row_rule_hides_does_not_group(dialect: str) -> None:
     dropped = RowRule(table="people", hide="*", where="city = 'Haifa'")
     assert _run(KEYED, dialect, SAFE, rules=[hidden]) == NNA  # NULL keys share one group
     assert _run(KEYED, dialect, SAFE, rules=[dropped]) is None  # kept rows keep their key
+
+
+def test_a_rule_that_drops_rows_hides_no_key_named_star() -> None:
+    columns = {"id": "INTEGER", "*": "INTEGER"}
+    catalog = Catalog(
+        columns={"odd": columns},
+        keys=MappingProxyType({"odd": ("*",)}),
+        null_free=frozenset({"odd"}),
+    )
+    dropped = RowRule(table="odd", hide="*", where="id = 1")
+    decl = DECL.model_copy(
+        update={
+            "columns": {"odd": dict.fromkeys(columns, ColumnClass.OPEN)},
+            "entities": [],
+            "row_rules": [dropped],
+        }
+    )
+    sql = 'SELECT o.id, count(*) AS n FROM odd o GROUP BY o."*"'
+    tree = qualify_tree(parse(sql, "postgres", Limits()), catalog, "postgres")
+    enforce(tree, catalog, decl)  # the rows left keep their key
+
+
+@pytest.mark.parametrize(("order", "reason"), [('"*"', NNA), ('MAX("*")', Reason.UNKNOWN_COLUMN)])
+def test_sorting_by_a_name_star_beside_a_star(order: str, reason: Reason) -> None:
+    sql = f"SELECT p.* FROM people p GROUP BY p.id ORDER BY {order}"  # noqa: S608 -- invented
+    assert _run(sql, "postgres", SAFE, "permissive") == reason

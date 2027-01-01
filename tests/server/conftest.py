@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants, service_file, user_file
 from incognito_sql.cli import open_gateway
 from incognito_sql.core.config import load_declaration
 from incognito_sql.core.pipeline import Gateway
@@ -51,6 +53,11 @@ class World:
     def audit(self) -> Path:
         return audit_path(self.config)
 
+    def allow(self, dsn: str) -> None:
+        """Let `serve` and `service` open ``dsn``, as the human does in their terminal."""
+        for file in (user_file(), service_file(self.config)):
+            Grants(file).add(KEY, self.config, DSN_ENV, address(dsn))
+
     def write_config(self, extra: str = "") -> Path:
         """Write the config with ``extra``; the widest profile unless ``extra`` names one."""
         named = any(line.startswith("protection:") for line in extra.splitlines())
@@ -90,8 +97,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     _make_db(db)
     monkeypatch.setenv(DSN_ENV, f"sqlite:///{db}")
     monkeypatch.setenv("INCOGNITO_SQL_KEY", _KEY)
+    for home in ("HOME", "USERPROFILE"):  # permissions are kept there, never in the real one
+        monkeypatch.setenv(home, str(tmp_path / "home"))
     w = World(db=db, config=tmp_path / "field.yaml")
     w.write_config()
+    w.allow(f"sqlite:///{db}")
     return w
 
 

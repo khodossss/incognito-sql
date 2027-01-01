@@ -112,6 +112,24 @@ def test_stored_forms_the_column_cannot_hold_are_not_looked_up(
         eng.dispose()
 
 
+def test_a_value_is_looked_up_in_the_exact_type_of_its_column(
+    tmp_path: Path, store: TokenStore
+) -> None:
+    path = tmp_path / "t.duckdb"
+    with duckdb.connect(str(path)) as con:
+        con.execute("CREATE TABLE people (id INTEGER, height REAL, seen TIMESTAMP)")
+        con.execute("INSERT INTO people VALUES (1, 0.1, '2020-01-01 10:00:00')")
+    columns = {"people": {"id": ColumnClass.OPEN, "height": ID, "seen": ID}}
+    decl = DECL.model_copy(update={"dialect": "duckdb", "columns": columns})
+    eng = make_engine(f"duckdb:///{path.as_posix()}", "duckdb")
+    try:
+        ids = DisplayIds(decl, reflect(eng, "duckdb"), store, eng)
+        assert ids.find("0.1") == {"people": [1]}  # a REAL is not the DOUBLE of the same digits
+        assert ids.find("2020-01-01 10:00:00") == {"people": [1]}  # the type as DuckDB names it
+    finally:
+        eng.dispose()
+
+
 def test_a_row_rule_hides_keys_from_the_model_not_from_the_card(
     engine: Engine, store: TokenStore
 ) -> None:

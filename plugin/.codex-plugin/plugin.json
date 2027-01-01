@@ -1,13 +1,31 @@
 {
   "name": "incognito-sql",
-  "version": "0.2.0",
-  "description": "Give your AI agent access to your database and keep personal data private: columns you declare personal come back as tokens or stay hidden, open columns as they are.",
+  "version": "0.2.1",
+  "description": "Let AI agents query your database. Values in columns you mark as personal are replaced with tokens or hidden before results reach the model.",
   "author": {
     "name": "khodossss",
     "url": "https://github.com/khodossss"
   },
+  "homepage": "https://github.com/khodossss/incognito-sql",
   "repository": "https://github.com/khodossss/incognito-sql",
   "license": "Apache-2.0",
+  "keywords": [
+    "sql",
+    "mcp",
+    "data-privacy",
+    "pii",
+    "pseudonymization"
+  ],
   "skills": "./skills/",
-  "mcpServers": "./codex.mcp.json"
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Incognito SQL",
+    "shortDescription": "Give AI access to your database",
+    "longDescription": "Let AI agents query your database. Values in columns you mark as personal are replaced with tokens or hidden before results reach the model. Open columns reach it as they are. Early version. For other people's data, use the closed installation.",
+    "developerName": "khodossss",
+    "category": "Developer Tools",
+    "websiteURL": "https://github.com/khodossss/incognito-sql",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  }
 }

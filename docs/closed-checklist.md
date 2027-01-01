@@ -62,6 +62,8 @@ can wait for your password there: administer from another account.
 - [ ] The database login only reads, and only the declared tables. As the service's login,
       `UPDATE` of a declared table and `SELECT` from an undeclared one are both refused by
       the database itself ([SQL](threat-model.md#the-database-login-is-the-real-guard)).
+- [ ] The address `incognito-sql allow ... --service` showed was the one you meant, and the agent
+      cannot write `shop.allowed.json` or the folder it lies in.
 - [ ] Backups of the service's folder are locked like the folder. The key and the token store
       together give the real values.
 - [ ] You know what a lost key costs: tokens and card links already issued stop working, and
@@ -87,11 +89,11 @@ The cards show real values: whoever has a session sees what the model does not.
 - [ ] As the service, `incognito-sql audit verify --config shop.yaml --env-file secrets.env`
       exits 0. Repeat on a schedule: it finds a line edited or removed by anyone without the
       key.
-- [ ] **Treat the log as personal data.** A literal compared with an identifier column is
-      logged as a token, but one compared with an open column is logged as typed: a name put
-      in `WHERE city = '...'` or `note LIKE '...'` stands there in clear, as do literals in the
-      `SELECT` list and column aliases. Releases 0.1.0 to 0.2.0 have
-      [one exception](threat-model.md#audit-log) for identifiers too, in a refused query.
+- [ ] `shop.yaml` has no `audit_sql: full`: `incognito-sql check --config shop.yaml` warns of
+      it. By default the log keeps a query without its literals and aliases; under `full` a
+      name put in `WHERE city = '...'` stands there in clear.
+- [ ] **Treat a log begun before 0.2.1 as personal data:** it holds such literals as typed, and
+      [one kind of refused query](threat-model.md#audit-log) for identifiers too.
 - [ ] Someone is named who reads it, and for how long it is kept. The server neither rotates
       nor deletes it. Archive the log with the service stopped, and verify it first.
 - [ ] A line does not name the profile it was judged under, and `report` shows today's

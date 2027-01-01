@@ -65,6 +65,7 @@ def test_candidates_beyond_the_scan_budget_hide_the_cell(decoy: str, real: str) 
 def test_ats_beyond_the_scan_budget_hide_the_cell() -> None:
     assert not looks_personal("a@ " * 50)
     assert looks_personal("a@ " * 51)
+    assert looks_personal("@" * 51)  # each one is looked at, side by side too
 
 
 def _nested(levels: int) -> object:

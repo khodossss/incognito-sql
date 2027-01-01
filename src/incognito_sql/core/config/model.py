@@ -12,6 +12,7 @@ from pydantic import (
     model_validator,
 )
 
+from incognito_sql.core.config.audit_sql import AuditSql
 from incognito_sql.core.config.protection import (
     DEFAULT,
     CustomProfile,
@@ -117,6 +118,7 @@ class Declaration(_Strict):
     protections: dict[str, CustomProfile] = {}
     column_protection: dict[str, dict[str, str]] = {}
     row_rules: list[RowRule] = []
+    audit_sql: AuditSql = AuditSql.REDACTED
 
     @field_validator("columns", mode="before")
     @classmethod

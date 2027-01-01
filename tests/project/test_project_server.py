@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from incognito_sql.allow.address import address
+from incognito_sql.allow.grants import Grants
 from incognito_sql.project import actions, dsn
 from incognito_sql.project.live import Live
 from incognito_sql.project.place import FOLDER, Place
@@ -18,7 +20,12 @@ NAMES = ("Mira Quellbrandt", "Oskar Vennholm", "Ilse Marrowind", "Tobin Arcwrigh
 
 def _tools(root: Path, environ: dict[str, str] | None = None) -> tuple[Tools, Live, list[str]]:
     place, opened = Place(root), list[str]()
-    live = Live(place, lambda n, f: dsn.find(n, f, environ or {}, lambda _: None), lambda: KEY)
+    live = Live(
+        place,
+        lambda n, f: dsn.find(n, f, environ or {}, lambda _: None),
+        lambda: KEY,
+        _grants(root),
+    )
 
     def browser(url: str) -> bool:
         opened.append(url)
@@ -26,6 +33,10 @@ def _tools(root: Path, environ: dict[str, str] | None = None) -> tuple[Tools, Li
 
     tools = Tools(place, live, "9.9.9", open_browser=browser)
     return tools, live, opened
+
+
+def _grants(root: Path) -> Grants:
+    return Grants(root.parent / "home" / "allowed.json")
 
 
 def _read(text: str) -> dict[str, object]:
@@ -86,6 +97,8 @@ def test_a_database_file_is_drafted_and_an_edit_is_taken_at_once(project: Path) 
         con.execute("INSERT INTO patients VALUES (1, 'Halvi Elsby', 'Brindle')")
     con.close()
     tools, live, _ = _tools(project)
+    place = Place(project)
+    _grants(project).add(KEY, place.config, actions.FILE_DSN, address(dsn.of_file("sqlite", db)))
     draft = _read(tools.draft("sqlite", database_file="clinic.db"))  # relative: the project's
     assert draft["written"] is True
     assert "Halvi" not in json.dumps(draft)  # sampled, never returned
@@ -115,7 +128,8 @@ def test_a_database_file_is_drafted_and_an_edit_is_taken_at_once(project: Path) 
 def test_a_server_database_waits_for_the_human_s_variable(project: Path) -> None:
     tools, live, _ = _tools(project)
     refused = _read(tools.draft("postgres", dsn_env="SHOP_DSN"))
-    assert "secret" in str(refused["error"])
+    assert refused["error"] == "not_allowed"
+    assert "secret SHOP_DSN" in str(refused["next"])
     assert "dsn_env takes" in str(_read(tools.draft("postgres", dsn_env="postgres://x"))["error"])
     live.close()
 

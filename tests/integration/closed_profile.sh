@@ -16,6 +16,9 @@ fi
 [ "${MODE:-closed}" = "policy" ] && chmod 755 /srv/incognito && chmod 666 /srv/incognito/shop.yaml
 # The token store is created with the umask: in this mode the folder does not lock it.
 [ "${MODE:-closed}" = "policy" ] && MASK=077 || MASK=022
+# The administrator allows the database in a terminal: `script` gives the command one.
+echo "allow_without_terminal=$(incognito-sql allow SHOP_DSN --config /srv/incognito/shop.yaml --env-file /srv/incognito/secrets.env --service </dev/null >/dev/null 2>&1; echo $?)"
+echo yes | script -qec "incognito-sql allow SHOP_DSN --config /srv/incognito/shop.yaml --env-file /srv/incognito/secrets.env --service" /dev/null >/dev/null 2>&1
 [ "${MODE:-closed}" = "group" ] && groupadd docker && usermod -aG docker agent
 su incognito -s /bin/sh -c \
   "umask $MASK && cd /srv/incognito && incognito-sql service --config shop.yaml --env-file secrets.env" \
@@ -36,7 +39,9 @@ echo "read_tokens=$(as_agent 'cat /srv/incognito/shop.tokens.db')"
 echo "read_audit=$(as_agent 'cat /srv/incognito/shop.audit.jsonl')"
 echo "list_folder=$(as_agent 'ls /srv/incognito')"
 echo "write_config=$(as_agent 'test -w /srv/incognito/shop.yaml')"
-echo "login=$(as_agent 'cd /tmp && incognito-sql login --config /srv/incognito/shop.yaml --env-file /srv/incognito/secrets.env --print')"
+LOGIN='cd /tmp && incognito-sql login --config /srv/incognito/shop.yaml --env-file /srv/incognito/secrets.env --print'
+echo "login=$(as_agent "$LOGIN")"
+echo "login_says=$(su agent -s /bin/sh -c "$LOGIN" 2>&1 | paste -sd';' -)"
 TOKEN=$(grep INCOGNITO_SQL_MCP_TOKEN /fixture/secrets.env | cut -d= -f2)
 echo "mcp_without_token=$(su agent -s /bin/sh -c "python /fixture/probe.py ''")"
 echo "mcp_with_token=$(su agent -s /bin/sh -c "python /fixture/probe.py '$TOKEN'")"

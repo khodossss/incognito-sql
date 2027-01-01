@@ -1,11 +1,12 @@
 """One verdict over a mutation run that was split into parts.
 
-    uv run python -m bench.mutants --allowed 192 results/*.txt
+    uv run python -m bench.mutants results/*.txt
 
 Each file is what ``mutmut results --all True`` printed in one part: every mutant, with
 ``not checked`` for those the part left to the others. A mutant no part decided makes the
 run inconclusive (exit 2), so a part that ran out of time is never read as a clean one.
-More survivors than allowed is a new gap in the tests (exit 1).
+Exit 0 says only that every mutant was decided: whether the survivors may stay is the release
+rule's to say, over two runs (`bench.mutation`).
 """
 
 import argparse
@@ -38,7 +39,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Print the counts and every mutant not killed; return the verdict."""
     parser = argparse.ArgumentParser(prog="bench.mutants", description=__doc__)
     parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--allowed", type=int, required=True, help="survivors already triaged")
     args = parser.parse_args(argv)
     parts = [read(path.read_text(encoding="utf-8")) for path in args.files]
     mutants = merged(parts)
@@ -54,8 +54,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if undecided := sum(counts[status] for status in UNDECIDED):
         sys.stdout.write(f"inconclusive: {undecided} mutants were not decided\n")
         return 2
-    sys.stdout.write(f"survivors: {counts['survived']} (allowed {args.allowed})\n")
-    return 1 if counts["survived"] > args.allowed else 0
+    return 0
 
 
 if __name__ == "__main__":

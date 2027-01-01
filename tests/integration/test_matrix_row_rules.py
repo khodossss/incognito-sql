@@ -64,6 +64,25 @@ def test_a_condition_that_can_fail_on_a_dropped_row_is_refused(field: Field) -> 
     assert len(rows(summed)) == 1  # an aggregate reads only the rows kept
 
 
+TEXT_FILTERS = {
+    "customer_name = 'Ivan Petrov'": [[10]],
+    "customer_name IN ('Ivan Petrov', 'Zq Nobody')": [[10]],
+    "person_id IN (SELECT id FROM people WHERE city = 'Haifa')": [[10]],
+    "EXISTS (SELECT 1 FROM people p WHERE p.id = person_id AND p.city BETWEEN 'H' AND 'I')": [[10]],
+    "person_id IN (SELECT id FROM people WHERE city <> 'Haifa')": [[12]],
+}
+
+
+@pytest.mark.parametrize("profile", ["strict", "balanced", "permissive"])
+@pytest.mark.parametrize("where", TEXT_FILTERS)
+def test_a_text_filter_answers_beside_a_rule_on_whole_rows(
+    field: Field, where: str, profile: str
+) -> None:
+    gw = field.open(f"protection: {profile}\n{NO_BIG_ORDERS}")
+    answer = gw.query(field.sql(f"SELECT id FROM orders WHERE {where} ORDER BY id"), "c1")  # noqa: S608
+    assert rows(answer) == TEXT_FILTERS[where]
+
+
 PARTED = (
     "CREATE TABLE rr_parted (id integer, who text) PARTITION BY RANGE (id)",
     (

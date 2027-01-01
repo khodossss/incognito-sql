@@ -105,3 +105,21 @@ def test_a_dropped_row_leaves_the_key_a_plain_column() -> None:
     sql = mask_rows(tree, decl, CATALOG).sql(dialect="postgres")
     assert "CASE" not in sql  # an index on the key still serves
     assert "WHERE NOT (city = 'x')" in sql
+
+
+def test_a_dropped_row_is_not_a_hidden_column_named_star() -> None:
+    columns = {name: {"id": ColumnClass.OPEN, "*": ColumnClass.OPEN} for name in ("base", "part")}
+    rules = [
+        RowRule(table="base", hide="*", where="id = 1"),
+        RowRule(table="part", hide=["*"], where="id = 1"),
+    ]
+    decl = DECL.model_copy(update={"columns": columns, "row_rules": rules})
+    catalog = Catalog(
+        columns={name: {"id": "INT", "*": "INT"} for name in columns},
+        parents={"part": frozenset({"base"})},
+    )
+    assert unruled_readers(decl, catalog) == ["base", "part"]
+    tree = sqlglot.parse_one("SELECT b.id FROM base AS b", read="postgres")
+    sql = mask_rows(tree, decl, catalog).sql(dialect="postgres")
+    assert "WHERE NOT (id = 1)" in sql
+    assert "CASE" not in sql  # the row is gone, its cells need no mask

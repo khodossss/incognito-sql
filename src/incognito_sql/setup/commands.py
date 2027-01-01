@@ -1,9 +1,10 @@
-"""The setup's commands on the command line: guide, skill, secret, env, set and the wizard."""
+"""The setup's commands on the command line: guide, skill, secret, allow, env, set, setup."""
 
 import argparse
 import getpass
 from collections.abc import Callable
 
+from incognito_sql.allow.command import add_allow_parsers, run_allow, run_revoke
 from incognito_sql.setup.console import interactive
 from incognito_sql.setup.env import add_env_parser, run_env
 from incognito_sql.setup.guide import add_guide_parser, run_guide
@@ -32,6 +33,8 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "guide": lambda a: run_guide(a.case, a.start, posix=POSIX),
     "skill": lambda a: run_skill(a, Place.here()),
     "secret": lambda a: run_secret(a, Terminal(interactive(), getpass.getpass, user_variable())),
+    "allow": lambda a: run_allow(a, input if interactive() else None),
+    "revoke": run_revoke,
     "env": lambda a: run_env(a, user_variable()),
     "set": lambda a: run_set(a.config, a.key, a.value),
     "setup": _setup,
@@ -44,6 +47,7 @@ def add_setup_parsers(commands: "argparse._SubParsersAction[argparse.ArgumentPar
         add_guide_parser,
         add_skill_parser,
         add_secret_parser,
+        add_allow_parsers,
         add_env_parser,
         add_set_parser,
         add_setup_parser,

@@ -95,6 +95,12 @@ were shut when it tried them.
 
    Make the key and the token with
    `python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"`.
+   Then, as the administrator, allow the database: read the address it shows and type `yes`.
+   The permission, `shop.allowed.json`, lies next to the config and takes its owner.
+
+   ```sh
+   incognito-sql allow SHOP_DSN --config shop.yaml --env-file secrets.env --service
+   ```
 4. The service: `incognito-sql service --config shop.yaml --env-file secrets.env`, started
    by the OS at boot (below). It serves MCP on `http://127.0.0.1:8766/mcp` (`mcp_port`): a
    request without `Authorization: Bearer <token>` gets 401. It also serves the cards on
@@ -173,7 +179,12 @@ WantedBy=multi-user.target
 ```
 
 Install the package where the service account can run it (here a virtual environment in
-`/opt/incognito-sql`), then `sudo systemctl enable --now incognito-sql`.
+`/opt/incognito-sql`). Allow the database (read the address it shows), then start the service:
+
+```sh
+sudo /opt/incognito-sql/bin/incognito-sql allow SHOP_DSN --config /srv/incognito/shop.yaml --env-file /srv/incognito/secrets.env --service
+sudo systemctl enable --now incognito-sql
+```
 
 ### Windows
 
@@ -191,7 +202,8 @@ New-Item -ItemType Directory C:\incognito
 icacls C:\incognito /inheritance:r /grant:r "incognito:(OI)(CI)F" "Administrators:(OI)(CI)F" "SYSTEM:(OI)(CI)F"
 py -3.13 -m venv C:\incognito\venv
 C:\incognito\venv\Scripts\pip install "C:\path\to\incognito-sql[mcp]"
-# copy shop.yaml and secrets.env (and the database file) to C:\incognito, then:
+# copy shop.yaml and secrets.env (and the database file) to C:\incognito, then allow the database (read the address first):
+C:\incognito\venv\Scripts\incognito-sql allow SHOP_DSN --config C:\incognito\shop.yaml --env-file C:\incognito\secrets.env --service
 $action = New-ScheduledTaskAction -Execute C:\incognito\venv\Scripts\incognito-sql.exe -Argument "service --config C:\incognito\shop.yaml --env-file C:\incognito\secrets.env" -WorkingDirectory C:\incognito
 $trigger = New-ScheduledTaskTrigger -AtStartup
 # a task's defaults end it after 72 hours, keep it off on battery and never restart it:
