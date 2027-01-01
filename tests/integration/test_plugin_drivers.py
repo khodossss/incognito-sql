@@ -17,11 +17,11 @@ from typing import Any
 
 import pytest
 
-from bench.dbms import Database
 from incognito_sql.allow.address import address
 from incognito_sql.allow.grants import Grants, user_file
 from incognito_sql.connect.clients import DRIVERS
 from incognito_sql.project.place import Place
+from tests.support.dbms import Database
 
 from .conftest import CONFIG, KEY
 

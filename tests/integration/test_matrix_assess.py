@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from bench.dbms import Database
 from incognito_sql.assess.model import Source
 from incognito_sql.assess.report import as_dict
 from incognito_sql.assess.run import assess
 from incognito_sql.core.config import load_declaration
+from tests.support.dbms import Database
 
 from .conftest import KEY
 

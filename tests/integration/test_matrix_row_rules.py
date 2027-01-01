@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 
-from bench.dbms import Database, load
 from incognito_sql.core.config import load_declaration
 from incognito_sql.wiring import open_gateway
+from tests.support.dbms import Database, load
 
 from .conftest import CONFIG, KEY, Field
 from .test_matrix import rows, token

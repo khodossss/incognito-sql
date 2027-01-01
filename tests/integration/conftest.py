@@ -9,10 +9,10 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.dialects.dialect import Dialect
 
-from bench.dbms import Database, opened
 from incognito_sql.core.config import load_declaration
 from incognito_sql.core.pipeline import Gateway
 from incognito_sql.wiring import audit_path, open_gateway
+from tests.support.dbms import Database, opened
 
 from .world import statements
 

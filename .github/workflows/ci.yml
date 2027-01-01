@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  UV_PYTHON: "3.13"  # the version the gate, the matrix and the benchmark ran on
+  UV_PYTHON: "3.13"  # the version the gate and the matrix run on
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -23,6 +23,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - run: uv run poe gate
+      - run: uv build
+      - run: uv run --no-sync python -m tests.support.packages dist
 
   pythons:  # `uvx` runs the package on the newest Python it finds, not on the gate's
     runs-on: ubuntu-latest

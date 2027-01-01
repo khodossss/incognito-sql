@@ -5,8 +5,16 @@ All notable changes to incognito-sql are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 0.0.1 and 0.0.2 were stages of development and were never released as packages; their dates
-are when the stage was finished. Numbers from the benchmark are in
-[docs/benchmark.md](docs/benchmark.md), not here.
+are when the stage was finished. How each check was measured is in
+[docs/how-we-test.md](docs/how-we-test.md), not here.
+
+## [Unreleased]
+
+### Removed
+
+- The benchmark, its attack sets and its adapters for other tools are no longer part of the
+  public repository. Versions up to 0.2.1 keep them. The package never held them, and the
+  product's own tests stay in `tests/`.
 
 ## [0.2.1] - 2027-01-01
 

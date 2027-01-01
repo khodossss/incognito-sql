@@ -6,6 +6,3 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 dist/
-fuzz-findings.yaml
-client-sessions.json
-mutants/

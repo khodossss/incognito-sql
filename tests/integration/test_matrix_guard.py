@@ -5,13 +5,13 @@ import json
 import pytest
 from sqlalchemy import create_engine, text
 
-from bench.dbms import Database
 from incognito_sql.core.config import Limits
 from incognito_sql.core.db import make_engine
 from incognito_sql.core.errors import Reason, Rejection
 from incognito_sql.core.exec.run import execute
 from incognito_sql.core.pipeline import Gateway
 from incognito_sql.core.sql.rewrite import Prepared
+from tests.support.dbms import Database
 
 from .conftest import Field
 from .test_matrix import rows

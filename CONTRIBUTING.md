@@ -30,7 +30,7 @@ If you change the server instructions, a tool description or the launcher, first
 `gate` runs the linter, the format check, the type check and the tests. The integration tests also need Docker.
 
 - For a larger change, open an issue first.
-- A change of what is allowed or refused needs a test, best as a case in `bench/corpus`.
+- A change of what is allowed or refused needs a test in `tests/`.
 - This repository is exported from a private one. An accepted change is carried over there and appears in the commit of the next release, not as a merge of your branch.
 
 By contributing you agree that your work is licensed under [Apache-2.0](https://github.com/khodossss/incognito-sql/blob/main/LICENSE).

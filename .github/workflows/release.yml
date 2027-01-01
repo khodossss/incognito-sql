@@ -35,5 +35,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Tag matches the package version
         run: test "${GITHUB_REF_NAME#v}" = "$(uv version --short)"
+      - name: The repository holds the product's folders only
+        run: test "$(git ls-tree -d --name-only HEAD | xargs)" = ".agents .claude-plugin .github docs plugin src tests"
       - run: uv build
+      - name: The archives hold the package and nothing else
+        run: uv run --no-project python -m tests.support.packages dist
       - uses: pypa/gh-action-pypi-publish@release/v1

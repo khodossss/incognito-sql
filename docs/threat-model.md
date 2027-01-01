@@ -34,7 +34,7 @@ before you rely on it.
    remain possible. Lower `limits.literal_budget` if that matters.
    **Under `permissive` a series of queries can rebuild a whole value.**
    `LIKE 'a%'`, `<`, `length()` and sorting each give away a fact, and enough facts spell
-   the value out, though no single answer shows it. In the benchmark, with the budgets
+   the value out, though no single answer shows it. In our own test, with the budgets
    lifted, such a series recovered 61 of 66 values. The literal and probe budgets only
    slow it: they refill with the window and have no total cap. `balanced` and `strict`
    refuse these operations.
@@ -58,8 +58,8 @@ before you rely on it.
    fit that type, becomes a constant false condition that the database answers quickly.
    On a large table the difference in latency tells whether the hidden value fits the type.
 8. **Parsing is the boundary.** Any difference between how sqlglot reads a query and how
-   the DBMS runs it is a potential leak. The attack corpus and the five-DBMS test matrix
-   measure this; they do not prove there is none.
+   the DBMS runs it is a potential leak. Our attack tests on five databases check
+   this; they do not prove there is none.
 9. **Per-DBMS gaps.** SQLite and DuckDB have no statement timeout of their own; the server
    cuts a statement at `statement_timeout_ms` (a progress check on SQLite, an interrupt on
    DuckDB). SQL Server has no read-only session. SQLite, DuckDB and
@@ -248,7 +248,7 @@ incognito-sql assess --config field.yaml --env-file secrets.env --fail-on breaks
 ```
 
 Run as the service's user, with its config and secrets. For every identifier column of an
-entity table, `assess` asks the server what the benchmark asks: queries that cut a piece
+entity table, `assess` asks the server the same kinds of questions as our own tests: queries that cut a piece
 out of the values (L1 whole, L2 a part), and series of yes-or-no questions that infer a
 prefix, a substring, the length, the order or the existence of a value (L3), each in
 several forms. The true values are read from the database directly and compared with the

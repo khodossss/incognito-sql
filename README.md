@@ -161,6 +161,35 @@ The server and its cards stop when you close the client. To remove the plugin, r
 | `closed`: notes, health data | nothing | the value |
 | `closed_hidden`, or not listed | nothing | nothing |
 
+## Comparison
+
+**Your AI agent can analyze personal data without seeing the values you protect.**
+
+It joins tables, groups records, counts and filters by tokens. Incognito SQL checks every query before it runs, keeps a column closed until you classify it, and lets you open the original value in your own browser, after you sign in.
+
+**We studied 24 other open-source tools** by their docs and code. Here are the six closest to ours. None of the six covers the first five rows.
+
+|  | Incognito SQL | Also among the six |
+|---|---|---|
+| **Every query is checked before it runs** | **✓** | [pseudo&shy;gate](https://github.com/zichengalexzhao/pseudogate), [ware&shy;house-mcp](https://github.com/tantn89/warehouse-mcp), [dbmcp](https://github.com/haymon-ai/dbmcp) (for listed columns) |
+| **A column you did not list stays closed** | **✓** | [ware&shy;house-mcp](https://github.com/tantn89/warehouse-mcp) |
+| **The agent joins, groups and filters by tokens** | **✓** | [pseudo&shy;gate](https://github.com/zichengalexzhao/pseudogate), [veil](https://github.com/lemonadesaltbagel/veil), [ware&shy;house-mcp](https://github.com/tantn89/warehouse-mcp), [keeper](https://github.com/mtch3n/keeper) (in one session) |
+| **You can ask about a person by a real name** | **✓ up to 20 a session** | [keeper](https://github.com/mtch3n/keeper), [veil](https://github.com/lemonadesaltbagel/veil) |
+| **You open the real value yourself** | **✓ in your browser** | [data&shy;charter](https://github.com/datacharter/datacharter), [pseudo&shy;gate](https://github.com/zichengalexzhao/pseudogate), [veil](https://github.com/lemonadesaltbagel/veil) |
+| **Postgre&shy;SQL, MySQL, SQL Server, SQLite and DuckDB** | **✓ all five** | [data&shy;charter](https://github.com/datacharter/datacharter) |
+| **BigQuery or Snow&shy;flake** | — | [data&shy;charter](https://github.com/datacharter/datacharter), [ware&shy;house-mcp](https://github.com/tantn89/warehouse-mcp), [pseudo&shy;gate](https://github.com/zichengalexzhao/pseudogate) (BigQuery) |
+| **Finds personal columns for you** | — you review each column | [dbmcp](https://github.com/haymon-ai/dbmcp), [data&shy;charter](https://github.com/datacharter/datacharter), [keeper](https://github.com/mtch3n/keeper), [pseudo&shy;gate](https://github.com/zichengalexzhao/pseudogate), [veil](https://github.com/lemonadesaltbagel/veil) |
+
+<sub>✓ yes · — no</sub>
+
+**[See all 24 tools compared](https://github.com/khodossss/incognito-sql/blob/main/docs/comparison.md)**, with a source for each answer and advice on when to choose another one.
+
+**Our own checks:** 601 attack and edge-case tests on five databases found no hidden value in what the model gets. They ran on December 30, 2026 with the query-checking code of 0.2.1, on invented data. That is evidence, not a guarantee. [How we test](https://github.com/khodossss/incognito-sql/blob/main/docs/how-we-test.md)
+
+**What it asks of you:** you decide on every column you want to use, and the default profile refuses some ordinary SQL, such as `SUM(qty * price)`. An agent that can run commands as your OS user can go around it.
+
+<sub>Checked on January 1, 2027, from docs and code; we did not run the other tools. [Sources and versions](https://github.com/khodossss/incognito-sql/blob/main/docs/comparison.md#versions)</sub>
+
 ## Choose a profile
 
 - **`balanced`**, the default: for CRM, orders and internal analytics. It refuses sorting by a hidden name or searching for a part of it, and also `SUM(qty * price)`, window functions and grouping by a key that can be NULL.
@@ -212,7 +241,7 @@ By default the audit log keeps queries without the values typed into them. With 
 - **An agent with a shell on your OS account can go around it:** read the database password, change the rules or sign in to the cards.
 - **An agent that drives your browser sees the cards you open.** Keep it out of that browser.
 - **It is pseudonymization, not anonymization.** City, birth date and postcode together can still point to one person. Equal tokens show which rows belong together.
-- **The model can test a value it already knows**, such as `WHERE full_name = '...'`, for 20 different values an hour by default.
+- **The model can test a value it already knows**, such as `WHERE full_name = '...'`, up to 20 different values in a session, and 20 an hour in all, by default.
 - **Totals of ten or more digits are masked**, because they look like phone numbers. Ask for them in thousands or millions.
 
 Full list: [Threat model](https://github.com/khodossss/incognito-sql/blob/main/docs/threat-model.md)
@@ -222,7 +251,7 @@ Full list: [Threat model](https://github.com/khodossss/incognito-sql/blob/main/d
 - [Setup](https://github.com/khodossss/incognito-sql/blob/main/docs/setup.md): clients, drivers, passwords, removal
 - [Configuration](https://github.com/khodossss/incognito-sql/blob/main/docs/configuration.md): columns, profiles, limits, refusal codes
 - [Deployment](https://github.com/khodossss/incognito-sql/blob/main/docs/deployment.md) and its [checklist](https://github.com/khodossss/incognito-sql/blob/main/docs/closed-checklist.md): the closed installation
-- [How we test](https://github.com/khodossss/incognito-sql/blob/main/docs/how-we-test.md) and the older [benchmark report](https://github.com/khodossss/incognito-sql/blob/main/docs/benchmark.md)
+- [How we test](https://github.com/khodossss/incognito-sql/blob/main/docs/how-we-test.md) and [how it compares with other tools](https://github.com/khodossss/incognito-sql/blob/main/docs/comparison.md)
 - [Upgrading](https://github.com/khodossss/incognito-sql/blob/main/docs/upgrading.md): from 0.1.x the default profile changes
 - [Security](https://github.com/khodossss/incognito-sql/blob/main/SECURITY.md): report a leak privately · [Changelog](https://github.com/khodossss/incognito-sql/blob/main/CHANGELOG.md) · [Contributing](https://github.com/khodossss/incognito-sql/blob/main/CONTRIBUTING.md)
 
