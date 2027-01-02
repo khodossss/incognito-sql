@@ -22,14 +22,15 @@ Incognito SQL is an MCP server for Claude Code, Codex, Cursor and OpenCode. You 
 
 ## Demo
 
-<p align="center"><a href="https://github.com/khodossss/incognito-sql/blob/main/docs/demo.md"><picture>
-  <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/demo-narrow-cover.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/demo-wide-cover.png">
-  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/demo-narrow.gif">
-  <img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/demo-wide.gif" width="100%" alt="An agent asks a shop database who spent the most. The model gets tokens instead of the four names, with cities and amounts. It uses one token to list that customer's two orders. Queries that upper-case, cut or search the name are refused. In your browser, signed in, the token opens as Mira Quellbrandt.">
+<p align="center"><a href="https://github.com/khodossss/incognito-sql/blob/main/docs/demo.md#the-recorded-session"><picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/session-narrow-cover.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/session-wide-cover.png">
+  <source media="(max-width: 600px)" type="image/webp" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/session-narrow.webp">
+  <source type="image/webp" srcset="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/session-wide.webp">
+  <img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/session-wide.gif" width="100%" alt="A real Claude Code session. Two tables show the same six customers: the database holds their names, the agent gets tokens, with the same cities, amounts and dates. Asked who stopped ordering, the agent writes SQL and finds 6 of 40 customers. Asked for names and emails, it answers that it cannot write them out, because the database only gives it pseudonyms. The person opens the customer card in a browser, after signing in.">
 </picture></a></p>
 
-<p align="center"><b><a href="https://github.com/khodossss/incognito-sql/blob/main/docs/demo.md">▶ See the full demo</a></b><br><sub>Real queries and answers from the built-in demo. The people are invented. <a href="https://github.com/khodossss/incognito-sql/blob/main/docs/demo.md#what-is-real">What is real</a></sub></p>
+<p align="center"><b><a href="https://github.com/khodossss/incognito-sql/blob/main/docs/demo.md">▶ See the full demo</a></b><br><sub>A real Claude Code session with Incognito SQL 0.2.1. The shop and its people are invented. <a href="https://github.com/khodossss/incognito-sql/blob/main/docs/demo.md#the-recorded-session">What is real</a></sub></p>
 
 ## One question, two views
 
@@ -167,7 +168,7 @@ The server and its cards stop when you close the client. To remove the plugin, r
 
 It joins tables, groups records, counts and filters by tokens. Incognito SQL checks every query before it runs, keeps a column closed until you classify it, and lets you open the original value in your own browser, after you sign in.
 
-**We studied 24 other open-source tools** by their docs and code. Here are the six closest to ours. None of the six covers the first five rows.
+**We studied 24 other open-source tools** by their docs and code. Here are the six closest to ours. None of the six covers all of the first five rows.
 
 |  | Incognito SQL | Also among the six |
 |---|---|---|
