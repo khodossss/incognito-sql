@@ -17,20 +17,13 @@
     "url": "https://github.com/khodossss/incognito-sql",
     "source": "github"
   },
-  "version": "0.2.1",
+  "version": "0.2.2",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "incognito-sql",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "runtimeHint": "uvx",
-      "runtimeArguments": [
-        {
-          "type": "named",
-          "name": "--with",
-          "value": "incognito-sql[mcp]"
-        }
-      ],
       "packageArguments": [
         {
           "type": "positional",

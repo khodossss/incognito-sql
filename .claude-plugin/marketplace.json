@@ -9,7 +9,7 @@
       "name": "incognito-sql",
       "source": "./plugin",
       "description": "Let AI agents query your database. Values in columns you mark as personal are replaced with tokens or hidden before results reach the model.",
-      "version": "0.2.1"
+      "version": "0.2.2"
     }
   ]
 }

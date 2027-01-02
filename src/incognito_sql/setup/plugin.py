@@ -128,7 +128,7 @@ def answers() -> dict[str, object]:
     reads them. No tool is called: nothing is opened or written. A user's `mcp` may be newer
     than the locked one and word a schema differently; the server alone checks the arguments.
     """
-    from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS  # noqa: PLC0415 -- the [mcp] extra
+    from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS  # noqa: PLC0415 -- the MCP SDK
 
     versions = list(HANDSHAKE_PROTOCOL_VERSIONS)
     client = {"name": NAME, "version": "0"}

@@ -8,7 +8,20 @@ All notable changes to incognito-sql are listed here. The format follows
 are when the stage was finished. How each check was measured is in
 [docs/how-we-test.md](docs/how-we-test.md), not here.
 
-## [Unreleased]
+## [0.2.2] - 2027-01-02
+
+### Fixed
+
+- **The server starts without the extra `[mcp]`.** The MCP SDK now comes with the package.
+  Before, the server did not start after `uvx incognito-sql project`, the command some MCP
+  catalogs show, or after a plain `pip install` or `uv tool install`: it ended in
+  `No module named 'mcp'`. Commands that name `[mcp]` work as before and install the same
+  packages.
+
+### Changed
+
+- The MCP Registry's entry (`server.json`) needs no `--with` any more: the command is
+  `uvx incognito-sql@<version> project`.
 
 ### Removed
 

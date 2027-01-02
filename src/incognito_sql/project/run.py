@@ -34,7 +34,7 @@ def run_project() -> int:
         load_key,
         Grants(user_file()),
     )
-    # The MCP SDK is the optional extra `[mcp]`: only the servers need it.
+    # Only the servers need the MCP SDK: no other command waits for its import.
     from incognito_sql.mcp.project import build_server  # noqa: PLC0415
 
     try:

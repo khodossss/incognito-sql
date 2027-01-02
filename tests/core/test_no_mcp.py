@@ -1,9 +1,9 @@
-"""The core and the command line import without the optional `mcp` SDK installed."""
+"""The core and the command line import without the `mcp` SDK: only the servers load it."""
 
 import subprocess
 import sys
 
-# A fresh interpreter where any `import mcp` fails as if the extra were not installed.
+# A fresh interpreter where any `import mcp` fails as if the SDK were not installed.
 _PROBE = """
 import importlib, pkgutil, sys
 

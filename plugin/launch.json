@@ -2,7 +2,7 @@
   "command": [
     "uvx",
     "--from",
-    "incognito-sql[mcp]==0.2.1",
+    "incognito-sql[mcp]==0.2.2",
     "incognito-sql",
     "project"
   ],

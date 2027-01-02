@@ -138,11 +138,12 @@ variable that is no secret (a database file's DSN: `env SHOP_DSN --file shop.db`
 Python 3.12 or newer, from PyPI:
 
 ```sh
-pip install "incognito-sql[mcp,postgres]"
+pip install "incognito-sql[postgres]"
 ```
 
-Extras: `mcp` (the MCP SDK; only `serve` needs it), and one driver per DBMS: `postgres`
-(psycopg), `mysql` (PyMySQL), `mssql` (pymssql), `duckdb`. SQLite needs none.
+Extras: one driver per DBMS: `postgres` (psycopg), `mysql` (PyMySQL), `mssql` (pymssql),
+`duckdb`. SQLite needs none. The extra `mcp` is needed only up to 0.2.1; since 0.2.2 the MCP SDK
+comes with the package, and a command that names `mcp` works as before.
 
 For your own database, the example below uses SQLite. Other DSNs: `postgresql+psycopg://…`,
 `mysql+pymysql://…`, `mssql+pymssql://…`, `duckdb:////data/file.duckdb` (a file's whole path; on Windows

@@ -96,7 +96,7 @@ def serve(  # noqa: PLR0913, PLR0917
         sys.stderr.write(f"incognito-sql: {line}\n")
     web: LocalWeb | None = None
     try:
-        # The MCP SDK is the optional extra `[mcp]`: only the servers need it.
+        # Only the servers need the MCP SDK: no other command waits for its import.
         from incognito_sql.mcp.server import build_server  # noqa: PLC0415
 
         sock = cards_socket(decl, required=cards_required) if decl.web_enabled else None
@@ -115,7 +115,7 @@ def http_run(port: int, token: str) -> Callable[["MCPServer"], None]:
     """Return a runner that serves MCP over HTTP on ``127.0.0.1:port`` behind the token."""
 
     def run(server: "MCPServer") -> None:
-        from incognito_sql.mcp.http import run_http  # noqa: PLC0415 -- needs the [mcp] extra
+        from incognito_sql.mcp.http import run_http  # noqa: PLC0415 -- needs the MCP SDK
 
         run_http(server, port, token)
 

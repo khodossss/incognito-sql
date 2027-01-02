@@ -1,9 +1,9 @@
 """`server.json`: how the official MCP Registry describes this server to a client.
 
 The client builds the command itself: the runtime arguments, then `incognito-sql@<version>`,
-then `project`. So the MCP extra comes by `--with`: with `--from`, uvx would look for a
-program called `incognito-sql@<version>`. No `registryBaseUrl` either: VS Code passes it to
-uvx as a package index. The registry checks the owner by `MARK` in the README on PyPI.
+then `project`. No runtime arguments: catalogs that copy the entry drop them, and the
+command has to work without. No `registryBaseUrl` either: VS Code passes it to uvx as a
+package index. The registry checks the owner by `MARK` in the README on PyPI.
 """
 
 SERVER = "io.github.khodossss/incognito-sql"
@@ -21,7 +21,6 @@ def manifest(release: str, repository: str) -> dict[str, object]:
         "identifier": _PACKAGE,
         "version": release,
         "runtimeHint": "uvx",
-        "runtimeArguments": [{"type": "named", "name": "--with", "value": f"{_PACKAGE}[mcp]"}],
         "packageArguments": [{"type": "positional", "value": "project"}],
         "transport": {"type": "stdio"},
     }

@@ -738,11 +738,12 @@ wheels = [
 
 [[package]]
 name = "incognito-sql"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
     { name = "keyring" },
+    { name = "mcp" },
     { name = "prompt-toolkit" },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -758,9 +759,6 @@ duckdb = [
     { name = "duckdb" },
     { name = "duckdb-engine" },
     { name = "pytz" },
-]
-mcp = [
-    { name = "mcp" },
 ]
 mssql = [
     { name = "pymssql" },
@@ -778,7 +776,6 @@ dev = [
     { name = "duckdb-engine" },
     { name = "httpx2" },
     { name = "hypothesis" },
-    { name = "mcp" },
     { name = "mypy" },
     { name = "poethepoet" },
     { name = "pre-commit" },
@@ -799,7 +796,7 @@ requires-dist = [
     { name = "duckdb", marker = "extra == 'duckdb'", specifier = ">=2.0.0" },
     { name = "duckdb-engine", marker = "extra == 'duckdb'", specifier = ">=0.17.0" },
     { name = "keyring", specifier = ">=25.7" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
+    { name = "mcp", specifier = ">=2.3,<3" },
     { name = "prompt-toolkit", specifier = "~=3.0.53" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.3.6" },
     { name = "pydantic", specifier = ">=2.14" },
@@ -821,7 +818,6 @@ dev = [
     { name = "duckdb-engine", specifier = ">=0.17.0" },
     { name = "httpx2", specifier = ">=2.16.0" },
     { name = "hypothesis", specifier = ">=6.170.13" },
-    { name = "mcp", specifier = ">=2.3,<3" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "poethepoet", specifier = ">=0.31" },
     { name = "pre-commit", specifier = ">=4.0" },

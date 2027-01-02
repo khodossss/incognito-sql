@@ -1,6 +1,6 @@
 [project]
 name = "incognito-sql"
-version = "0.2.1"
+version = "0.2.2"
 description = "Let AI agents query your database. Values in columns you mark as personal are replaced with tokens or hidden before results reach the model."
 readme = "README.md"
 license = "Apache-2.0"
@@ -19,6 +19,7 @@ classifiers = [
 dependencies = [
     "cryptography>=50.0",
     "keyring>=25.7",
+    "mcp>=2.3,<3",
     "prompt-toolkit~=3.0.53",
     "pydantic>=2.14",
     "pyyaml>=6.0",
@@ -30,9 +31,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-mcp = [
-    "mcp>=2.3,<3",
-]
+mcp = []  # the SDK comes with the package since 0.2.2; commands written before name this extra
 postgres = [
     "psycopg[binary]>=3.3.6",
 ]
@@ -57,7 +56,6 @@ dev = [
     "duckdb-engine>=0.17.0",
     "httpx2>=2.16.0",
     "hypothesis>=6.170.13",
-    "mcp>=2.3,<3",
     "mypy>=1.13",
     "poethepoet>=0.31",
     "pre-commit>=4.0",
@@ -104,7 +102,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"mcp".msg = "the MCP SDK is the optional extra [mcp]: import it only in incognito_sql/mcp/"
+"mcp".msg = "the MCP SDK is only for the servers: import it only in incognito_sql/mcp/"
 
 [tool.ruff.lint.per-file-ignores]
 "plugin/launch.py" = ["INP001"]  # a copy of setup/launcher.py: a script beside its data

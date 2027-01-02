@@ -7,7 +7,7 @@
   <img src="https://raw.githubusercontent.com/khodossss/incognito-sql/main/docs/assets/banner-animated-light.svg" width="100%" alt="Incognito SQL. Give AI access to your database. Choose what it can see.">
 </picture></h1>
 
-<p align="center"><a href="https://pypi.org/project/incognito-sql/"><img src="https://img.shields.io/pypi/v/incognito-sql?color=2350E8" alt="pypi: v0.2.1"></a>
+<p align="center"><a href="https://pypi.org/project/incognito-sql/"><img src="https://img.shields.io/pypi/v/incognito-sql?color=2350E8" alt="pypi: v0.2.2"></a>
 <a href="https://github.com/khodossss/incognito-sql/actions/workflows/ci.yml"><img src="https://github.com/khodossss/incognito-sql/actions/workflows/ci.yml/badge.svg" alt="CI: passing"></a>
 <a href="#quick-start"><img src="https://img.shields.io/badge/databases-Postgres_%7C_MySQL_%7C_SQL_Server_%7C_SQLite_%7C_DuckDB-2350E8" alt="databases: Postgres | MySQL | SQL Server | SQLite | DuckDB"></a>
 <a href="https://github.com/khodossss/incognito-sql/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license: Apache-2.0"></a></p>

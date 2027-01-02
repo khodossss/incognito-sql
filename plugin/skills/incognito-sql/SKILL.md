@@ -39,6 +39,6 @@ other step whose answer says so.
    human they can see the real values on the card page and offer to sign them in; on
    their yes, call `open_cards`: it signs them in on their own browser.
 8. Other people's personal data is the closed setup, a service under another OS user,
-   which this server does not run: its steps are `uvx "incognito-sql==0.2.1" guide --case closed`.
+   which this server does not run: its steps are `uvx "incognito-sql==0.2.2" guide --case closed`.
 
 Rule: never ask the human, in the chat, for a password, a DSN that holds one, a key, a token or any value from the database. A step that needs a secret is the human's: they run `incognito-sql secret` in their own terminal, and you learn only the variable's name.

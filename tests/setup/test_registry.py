@@ -1,7 +1,7 @@
 """The MCP Registry's entry: the owner's mark, one version, a command a client can build."""
 
 import json
-from importlib.metadata import version
+from importlib.metadata import metadata, requires, version
 from pathlib import Path
 
 from incognito_sql.setup.plugin import files
@@ -26,9 +26,16 @@ def test_the_entry_in_the_repository_is_of_this_version() -> None:
 
 def test_a_client_builds_a_command_uvx_can_run() -> None:
     [package] = json.loads(files("9.9.9")[FILE])["packages"]
-    args = [part for a in package["runtimeArguments"] for part in (a["name"], a["value"])]
-    args += [f"{package['identifier']}@{package['version']}"]  # the client's own, as VS Code does
+    args = [f"{package['identifier']}@{package['version']}"]  # the client's own, as VS Code does
     args += [a["value"] for a in package["packageArguments"]]
     assert package["runtimeHint"] == "uvx"
-    assert args == ["--with", "incognito-sql[mcp]", "incognito-sql@9.9.9", "project"]
+    assert args == ["incognito-sql@9.9.9", "project"]
+    assert "runtimeArguments" not in package  # catalogs drop them: the command must not need any
     assert "registryBaseUrl" not in package  # VS Code would take it for a package index
+
+
+def test_the_package_brings_the_mcp_sdk_and_still_takes_the_old_extra() -> None:
+    needs = [r for r in requires("incognito-sql") or [] if r.startswith("mcp")]
+    assert len(needs) == 1
+    assert "extra" not in needs[0]
+    assert "mcp" in (metadata("incognito-sql").get_all("Provides-Extra") or [])

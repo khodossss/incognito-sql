@@ -1,5 +1,28 @@
 # Upgrading
 
+## From 0.2.1 to 0.2.2
+
+**What changes: the MCP SDK comes with the package**, so the server starts without the extra
+`[mcp]`. What the model may ask and what it gets stay as they were. So do your declaration,
+the databases you allowed, the tokens and the audit log.
+
+| Installed as | Do this |
+|---|---|
+| plugin, Claude Code | `claude plugin marketplace update incognito-sql`, then `claude plugin update incognito-sql@incognito-sql` |
+| plugin, Codex | `codex plugin marketplace upgrade incognito-sql` |
+| an entry printed by `connect`, or taken from a catalog | if it names the version, replace `0.2.1` with `0.2.2` in it. `[mcp]` may stay. If it names none, `uvx` takes 0.2.2 by itself within ten minutes |
+| `uv tool install` | install it again: `uv tool install "incognito-sql==0.2.2"`, or with your drivers, all in one line: `"incognito-sql[postgres,mysql]==0.2.2"`. Until then an entry with no version keeps starting the installed 0.2.1 |
+| `pip` | `pip install --upgrade "incognito-sql[postgres]"` with your own driver. `[mcp,postgres]` works too |
+| the service (closed installation) | upgrade the package in the service's environment, then restart the service |
+
+Restart the client.
+
+**With the plugin and a database other than SQLite**, install the driver again after the update:
+ask for `setup_status`, run the `uv tool install` line it shows, and restart the client.
+
+**If you install with `pip` beside other packages** that need `mcp` 1.x, use an environment of its
+own: incognito-sql needs `mcp` 2.3 or newer, and `pip` would replace the older one.
+
 ## From 0.2.0 to 0.2.1
 
 **What changes, 1: you allow each database once.** Until you do, the plugin answers that the
